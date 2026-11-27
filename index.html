@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F7F7F5">
+<title>연구일구 · 0919 Creative Lab</title>
+<meta name="description" content="연구하고 일구다 · 0919 Creative Lab">
+<link rel="icon" href="assets/logo-919-mark.png">
+<link rel="stylesheet" href="styles.css">
+<script>
+  try { if (sessionStorage.getItem('co.unlocked') === '1') document.documentElement.classList.add('is-unlocked'); } catch (e) {}
+</script>
+</head>
+<body>
+
+<!-- ─────────────── LOCK SCREEN ─────────────── -->
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-label="잠금 화면">
+  <div class="lock__card" id="lockCard">
+    <img class="lock__logo" src="assets/logo-919-mark.png" alt="919 Creative Lab 로고" width="76" height="76">
+    <h1 class="lock__title">연구일구</h1>
+    <p class="lock__sub">연구하고 일구다 · 0919 Creative Lab</p>
+
+    <div class="dots" id="dots" aria-label="비밀번호 4자리">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+
+    <p class="lock__error" id="lockError" role="alert"></p>
+
+    <div class="keypad" id="keypad">
+      <button type="button" class="key" data-key="1">1</button>
+      <button type="button" class="key" data-key="2">2</button>
+      <button type="button" class="key" data-key="3">3</button>
+      <button type="button" class="key" data-key="4">4</button>
+      <button type="button" class="key" data-key="5">5</button>
+      <button type="button" class="key" data-key="6">6</button>
+      <button type="button" class="key" data-key="7">7</button>
+      <button type="button" class="key" data-key="8">8</button>
+      <button type="button" class="key" data-key="9">9</button>
+      <button type="button" class="key key--ghost" data-key="clear" aria-label="지우기">지움</button>
+      <button type="button" class="key" data-key="0">0</button>
+      <button type="button" class="key key--ghost" data-key="back" aria-label="한 자리 지우기">⌫</button>
+    </div>
+
+    <p class="lock__hint">두 사람만 아는 네 자리</p>
+  </div>
+</div>
+
+<!-- ─────────────── APP ─────────────── -->
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="topbar__brand">
+      <img class="topbar__mark" src="assets/logo-919-mark.png" alt="" width="26" height="26">
+      <span class="topbar__name">연구일구</span>
+    </div>
+    <div class="topbar__right">
+      <span class="topbar__date" id="todayLabel">—</span>
+      <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4.5" y="10.5" width="15" height="9.5" rx="2.4"></rect>
+          <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="오피스 탭">
+    <div class="tabs__row">
+      <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="view-office" data-view="office">오피스</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-project" data-view="project">호섭이 프로젝트</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-trip" data-view="trip">여행 계획</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-date" data-view="date">데이트 계획</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-memo" data-view="memo">메모</button>
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ══════════ 오피스 ══════════ -->
+    <section class="view is-active" id="view-office" role="tabpanel" aria-label="오피스">
+      <div class="hello">
+        <div class="hello__text">
+          <p class="eyebrow" id="officeDate">오늘의 스튜디오</p>
+          <h2 class="hello__title">3개 파트가<br class="br-m"> 돌아가고 있어요</h2>
+          <p class="hello__sub">연구하고 일구다 · 0919 Creative Lab</p>
+        </div>
+        <div class="dday" id="ddayCard">
+          <span class="dday__label">오사카까지</span>
+          <span class="dday__num" id="ddayNum">D-20</span>
+          <span class="dday__date">2026.12.18</span>
+        </div>
+      </div>
+
+      <div class="mapcard">
+        <div class="mapcard__head">
+          <div>
+            <h3 class="mapcard__title">오피스 맵</h3>
+            <p class="mapcard__sub">핀을 누르면 그 방의 요약이 열려요</p>
+          </div>
+          <span class="pill pill--soft">4 rooms</span>
+        </div>
+
+        <div class="map" id="map">
+          <img src="assets/office-map.png" alt="연구일구 오피스 맵" class="map__img" width="1080" height="1080" loading="eager" decoding="async">
+
+          <button type="button" class="pin pin--right" style="left:29%; top:22%" data-pin="project" aria-label="호섭이 프로젝트실">
+            <span class="pin__dot"></span><span class="pin__label">호섭이 프로젝트실</span>
+          </button>
+          <button type="button" class="pin pin--left" style="left:71%; top:36%" data-pin="trip" aria-label="오사카 여행실">
+            <span class="pin__dot"></span><span class="pin__label">오사카 여행실</span>
+          </button>
+          <button type="button" class="pin pin--right" style="left:24%; top:62%" data-pin="date" aria-label="데이트 라운지">
+            <span class="pin__dot"></span><span class="pin__label">데이트 라운지</span>
+          </button>
+          <button type="button" class="pin pin--left" style="left:75%; top:72%" data-pin="memo" aria-label="메모 보드">
+            <span class="pin__dot"></span><span class="pin__label">메모 보드</span>
+          </button>
+        </div>
+
+        <div class="pincard" id="pinCard">
+          <div class="pincard__top">
+            <span class="pincard__tag" id="pinTag">호섭이 프로젝트실</span>
+            <span class="pincard__meta" id="pinMeta">체크 1/3 완료</span>
+          </div>
+          <p class="pincard__body" id="pinBody">출력용 시안은 전달됐고, 인쇄처 실물 목업 확인이 남아 있어요.</p>
+          <button type="button" class="ghost-btn" id="pinGo">방으로 들어가기 →</button>
+        </div>
+      </div>
+
+      <div class="statrow">
+        <button type="button" class="stat" data-goto="project">
+          <span class="stat__k">호섭이 프로젝트</span>
+          <span class="stat__v" id="statProject">1 / 3</span>
+          <span class="stat__d">체크리스트 완료</span>
+        </button>
+        <button type="button" class="stat" data-goto="trip">
+          <span class="stat__k">오사카 여행</span>
+          <span class="stat__v" id="statTrip">1 / 6</span>
+          <span class="stat__d">준비 항목 완료</span>
+        </button>
+        <button type="button" class="stat" data-goto="date">
+          <span class="stat__k">데이트 아이디어</span>
+          <span class="stat__v" id="statDate">12</span>
+          <span class="stat__d">개 저장됨</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ══════════ 호섭이 프로젝트 ══════════ -->
+    <section class="view" id="view-project" role="tabpanel" aria-label="호섭이 프로젝트">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">프로젝트실</p>
+          <h2 class="page-title">펫아이 깐깐한입</h2>
+          <p class="page-sub">PM × 디자인, 두 사람이 만드는 짜먹는 유산균 스틱</p>
+        </div>
+        <span class="pill pill--warm">진행 중</span>
+      </div>
+
+      <div class="grid grid--2">
+        <article class="card">
+          <h3 class="card__title">패키지 스펙</h3>
+          <dl class="spec">
+            <div class="spec__row"><dt>스틱 규격</dt><dd>76 × 160 mm</dd></div>
+            <div class="spec__row"><dt>포장 구성</dt><dd>7포 파우치 · 30포 단상자 <span class="muted">(투트랙)</span></dd></div>
+            <div class="spec__row"><dt>컬러</dt><dd>화이트 × 펫아이 블루</dd></div>
+            <div class="spec__row"><dt>키비주얼</dt><dd>호섭이 × 뚜기 눈맞춤 일러스트</dd></div>
+          </dl>
+        </article>
+
+        <article class="card">
+          <h3 class="card__title">우리 역할</h3>
+          <div class="role">
+            <span class="role__avatar">DK</span>
+            <div><strong>PM · 총괄</strong><p>일정, 인쇄처 커뮤니케이션, 원물 표기 확인</p></div>
+          </div>
+          <div class="role">
+            <span class="role__avatar role__avatar--warm">JE</span>
+            <div><strong>디자인 · 패키지</strong><p>스틱·파우치·단상자 시안과 일러스트</p></div>
+          </div>
+          <p class="card__note">11/14 출력용 시안 전달 완료 · 인쇄처(옥수)에서 실물 목업 제작 중</p>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card__head">
+          <h3 class="card__title">다음 할 일</h3>
+          <span class="pill pill--soft" id="projProgress">1 / 3</span>
+        </div>
+        <ul class="check" data-check="project">
+          <li class="check__item" data-id="p1">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text"><span class="check__label">출력용 AI 시안 전달 완료</span> <span class="check__date">11/14</span></span>
+          </li>
+          <li class="check__item" data-id="p2">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">인쇄처(옥수) 실물 목업 확인</span>
+          </li>
+          <li class="check__item" data-id="p3">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">원물 표기('참치&amp;대구') 최종 확인</span>
+          </li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- ══════════ 여행 계획 ══════════ -->
+    <section class="view" id="view-trip" role="tabpanel" aria-label="여행 계획">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">여행실</p>
+          <h2 class="page-title">오사카 · 교토 3박 4일</h2>
+          <p class="page-sub">2026.12.18 (금) — 12.21 (월)</p>
+        </div>
+        <span class="pill pill--accent" id="tripDday">D-20</span>
+      </div>
+
+      <div class="grid grid--2">
+        <article class="card">
+          <div class="card__head">
+            <h3 class="card__title">항공</h3>
+            <span class="pill pill--soft">진에어 왕복</span>
+          </div>
+          <div class="flight">
+            <div class="flight__row">
+              <span class="flight__date">12.18 (금)</span>
+              <span class="flight__route"><b>ICN</b> 15:05 <span class="arrow">→</span> <b>KIX</b> 16:50</span>
+            </div>
+            <div class="flight__row">
+              <span class="flight__date">12.21 (월)</span>
+              <span class="flight__route"><b>KIX</b> 23:25 <span class="arrow">→</span> <b>ICN</b> 01:40 <span class="muted">(+1)</span></span>
+            </div>
+          </div>
+          <p class="card__note">위탁 15kg · 기내 10kg</p>
+        </article>
+
+        <article class="card">
+          <div class="card__head">
+            <h3 class="card__title">숙소</h3>
+            <span class="pill pill--soft">3박</span>
+          </div>
+          <p class="stay__name">호텔 니코 오사카</p>
+          <p class="stay__desc">신사이바시역 직결 · 쇼핑 동선 최강</p>
+          <dl class="spec spec--tight">
+            <div class="spec__row"><dt>체크인</dt><dd>12.18 (금)</dd></div>
+            <div class="spec__row"><dt>체크아웃</dt><dd>12.21 (월)</dd></div>
+            <div class="spec__row"><dt>결제</dt><dd>결제 완료 확인 필요</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <article class="card">
+        <h3 class="card__title">Day by Day</h3>
+        <ol class="days">
+          <li class="day">
+            <div class="day__head"><span class="day__n">Day 1</span><span class="day__date">12.18 (금)</span><span class="day__theme">난바 · 도톤보리</span></div>
+            <ul class="day__list">
+              <li><span class="t">12:00</span><span class="day__body">서울 출발 → 13:20 인천공항 T2</span></li>
+              <li><span class="t">16:50</span><span class="day__body">간사이 도착 → 난바 이동, 체크인</span></li>
+              <li><span class="t">저녁</span><span class="day__body">호젠지 요코초 · 도톤보리 산책</span></li>
+            </ul>
+          </li>
+          <li class="day">
+            <div class="day__head"><span class="day__n">Day 2</span><span class="day__date">12.19 (토)</span><span class="day__theme">오사카성 러닝 · 나카자키초</span></div>
+            <ul class="day__list">
+              <li><span class="t">아침</span><span class="day__body">오사카성 공원 해자 러닝 3.5–5km</span></li>
+              <li><span class="t">낮</span><span class="day__body">나카자키초 카페 · 쇼핑</span></li>
+              <li><span class="t">15:00</span><span class="day__body">신사이바시 일정 <span class="muted">(개인)</span></span></li>
+              <li><span class="t">저녁</span><span class="day__body">나카노시마 빛의 르네상스</span></li>
+            </ul>
+          </li>
+          <li class="day">
+            <div class="day__head"><span class="day__n">Day 3</span><span class="day__date">12.20 (일)</span><span class="day__theme">신세카이 · 우메다</span></div>
+            <ul class="day__list">
+              <li><span class="t">낮</span><span class="day__body">신세카이 츠텐카쿠 전망</span></li>
+              <li><span class="t">일몰</span><span class="day__body">우메다 스카이빌딩 공중정원</span></li>
+              <li><span class="t">저녁</span><span class="day__body">쇼핑 · 우메다 밤 산책</span></li>
+            </ul>
+          </li>
+          <li class="day">
+            <div class="day__head"><span class="day__n">Day 4</span><span class="day__date">12.21 (월)</span><span class="day__theme">교토 데이트립</span></div>
+            <ul class="day__list">
+              <li><span class="t">오전</span><span class="day__body">아라시야마 대나무숲</span></li>
+              <li><span class="t">낮</span><span class="day__body">야사카의 탑 · 기요미즈데라</span></li>
+              <li><span class="t">23:25</span><span class="day__body">간사이 출발 → 01:40 인천 도착 (12.22)</span></li>
+            </ul>
+          </li>
+        </ol>
+      </article>
+
+      <article class="card">
+        <div class="card__head">
+          <h3 class="card__title">출국 전 준비</h3>
+          <span class="pill pill--soft" id="tripProgress">1 / 6</span>
+        </div>
+        <ul class="check" data-check="trip">
+          <li class="check__item" data-id="t1">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text"><span class="check__label">항공권 발권</span> <span class="check__date">완료</span></span>
+          </li>
+          <li class="check__item" data-id="t2">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">숙소 결제 확인</span>
+          </li>
+          <li class="check__item" data-id="t3">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">공항 주차 — T2 단기 vs 발렛</span>
+          </li>
+          <li class="check__item" data-id="t4">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">환전 &amp; 라운지 실적</span>
+          </li>
+          <li class="check__item" data-id="t5">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">Visit Japan Web 등록</span>
+          </li>
+          <li class="check__item" data-id="t6">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">보냉백 · 아이스팩</span>
+          </li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- ══════════ 데이트 계획 ══════════ -->
+    <section class="view" id="view-date" role="tabpanel" aria-label="데이트 계획">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">데이트 라운지</p>
+          <h2 class="page-title">다음 데이트 뭐 하지</h2>
+          <p class="page-sub">마음에 드는 걸 담아두고, 하나씩 지워가요</p>
+        </div>
+        <span class="pill pill--warm" id="dateCount">12개</span>
+      </div>
+
+      <form class="addbar" id="dateForm">
+        <select class="field field--select" id="dateCat" aria-label="카테고리">
+          <option value="등산·러닝">등산·러닝</option>
+          <option value="카페·맛집">카페·맛집</option>
+          <option value="전시·야경">전시·야경</option>
+        </select>
+        <input class="field" id="dateTitle" type="text" maxlength="60" placeholder="새 데이트 아이디어" autocomplete="off" aria-label="데이트 아이디어">
+        <button type="submit" class="primary-btn">추가</button>
+      </form>
+
+      <div class="chips" id="dateChips">
+        <button type="button" class="chip is-active" data-cat="all">전체</button>
+        <button type="button" class="chip" data-cat="등산·러닝">등산·러닝</button>
+        <button type="button" class="chip" data-cat="카페·맛집">카페·맛집</button>
+        <button type="button" class="chip" data-cat="전시·야경">전시·야경</button>
+      </div>
+
+      <ul class="ideas" id="dateList"></ul>
+      <p class="empty" id="dateEmpty" hidden>이 카테고리엔 아직 아이디어가 없어요. 위에서 하나 추가해 볼까요?</p>
+    </section>
+
+    <!-- ══════════ 메모 ══════════ -->
+    <section class="view" id="view-memo" role="tabpanel" aria-label="메모">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">메모 보드</p>
+          <h2 class="page-title">둘이 남기는 짧은 기록</h2>
+          <p class="page-sub">떠오를 때 바로 적어두는 자리</p>
+        </div>
+        <span class="pill pill--soft pill--wrap">로컬 저장 모드 · 추후 실시간 DB 연동 가능</span>
+      </div>
+
+      <article class="card">
+        <form class="memoform" id="memoForm">
+          <textarea class="field field--area" id="memoText" rows="3" maxlength="500" placeholder="예) 목업 도착하면 사진 남기기"></textarea>
+          <div class="memoform__foot">
+            <span class="memoform__count" id="memoCount">0 / 500</span>
+            <button type="submit" class="primary-btn">메모 추가</button>
+          </div>
+        </form>
+      </article>
+
+      <div class="notes" id="noteList"></div>
+      <p class="empty" id="memoEmpty" hidden>아직 메모가 없어요. 첫 메모를 남겨보세요.</p>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <span>연구일구 · DK × JE</span>
+    <span class="foot__dot">·</span>
+    <span>0919 Creative Lab</span>
+  </footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

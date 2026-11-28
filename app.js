@@ -155,6 +155,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (html.classList.contains('is-unlocked')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^\d$/.test(e.key)) { press(e.key); e.preventDefault(); }
     else if (e.key === 'Backspace') { press('back'); e.preventDefault(); }
     else if (e.key === 'Escape') { press('clear'); }

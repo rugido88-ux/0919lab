@@ -4,19 +4,6 @@
    ═══════════════════════════════════════════ */
 (function () {
   'use strict';
-(function () {
-  function show(err) {
-    var d = document.getElementById('bootError');
-    if (!d) {
-      d = document.createElement('pre');
-      d.id = 'bootError';
-      d.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#fff;color:#b00;font:11px/1.4 monospace;padding:10px;white-space:pre-wrap;max-width:100vw';
-      document.body.appendChild(d);
-    }
-    d.textContent += (err && (err.stack || err.message || err)) + '\n';
-  }
-  window.addEventListener('error', function (e) { show(e.error || (e.message + ' @' + e.filename + ':' + e.lineno)); });
-})();
 
 
   var PASSCODE = '0919';
@@ -1686,7 +1673,9 @@
       var first = st.lastMood === undefined;
       st.lastMood = value;
       setBubble(m.id, value, !first);
-      if (!first) peekBubble(m.id, 6000);   /* a fresh mood announces itself, then folds away */
+      /* the first server value after boot just fills the pill; later changes
+         announce themselves for 6s, then fold back into the pill */
+      if (!first && nowMs() - (st.primedAt || 0) > 8000) peekBubble(m.id, 6000);
     });
   }
 
@@ -1709,8 +1698,8 @@
       x: spot.x, y: spot.y, step: 0, paused: false,
       timer: null, sayTimer: null, sayUntil: 0, line: 0,
       phase: 0, amp: 0, lastRect: null, waveUntil: 0, openUntil: 0,
-      hover: false, isOpen: false, lastMood: undefined, seed: Math.random() * 6.28,
-      z: 0
+      hover: false, isOpen: false, lastMood: undefined, primedAt: nowMs(),
+      seed: Math.random() * 6.28, z: 0
     };
     el.style.left = st.x + '%';
     el.style.top = st.y + '%';

@@ -177,7 +177,7 @@
      ═══════════════════════════════════════════ */
 
   var FACE_MARKUP =
-    '<svg class="face" viewBox="0 0 100 100" role="button" tabindex="0" aria-label="919 표정 — 누르면 표정이 바뀌어요">' +
+    '<svg class="face" viewBox="11 14 78 76" role="button" tabindex="0" aria-label="919 표정 — 누르면 표정이 바뀌어요">' +
       '<title>919 · 눌러서 표정 바꾸기</title>' +
       '<g class="face__ink" fill="none" stroke="currentColor" stroke-width="6.3" stroke-linecap="round">' +
         '<circle class="face__ring face__ring--l" cx="30" cy="36" r="15.2"/>' +

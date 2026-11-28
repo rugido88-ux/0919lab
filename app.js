@@ -1388,9 +1388,28 @@
     el.style.left = st.x + '%';
     el.style.top = st.y + '%';
     el.classList.remove('is-walking');
+    var layer = document.getElementById('mapBubbles');
+    if (layer && st.bubble && st.bubble.parentNode !== layer) layer.appendChild(st.bubble);
+    positionBubble(who, 0);
     setBubble(who, moodValue(who), false);
     if (reduceMotion) return;
     st.timer = window.setTimeout(function () { walkStep(who); }, cfg.delay);
+  }
+
+  function bubbleHeightPct(who) {
+    var st = roam[who];
+    if (!st || !st.el || !mapEl) return 19;
+    var mr = mapEl.getBoundingClientRect();
+    if (!mr.height) return 19;
+    return (st.el.offsetHeight / mr.height) * 100;
+  }
+
+  function positionBubble(who, dur) {
+    var st = roam[who];
+    if (!st || !st.bubble) return;
+    if (dur !== undefined) st.bubble.style.transitionDuration = dur + 'ms';
+    st.bubble.style.left = st.x + '%';
+    st.bubble.style.top = (st.y - bubbleHeightPct(who)) + '%';
   }
 
   function walkStep(who) {
@@ -1411,6 +1430,7 @@
     st.el.classList.add('is-walking');
     st.el.style.left = tx + '%';
     st.el.style.top = ty + '%';
+    positionBubble(who, dur);
     window.clearTimeout(st.timer);
     st.timer = window.setTimeout(function () {
       st.el.classList.remove('is-walking');
@@ -1521,6 +1541,7 @@
     if (reduceMotion) {
       st.el.style.left = tx + '%';
       st.el.style.top = ty + '%';
+      positionBubble(who, 0);
       return;
     }
     var dur = Math.max(420, Math.round(dist * cfg.speed));
@@ -1529,6 +1550,7 @@
     st.el.classList.add('is-walking');
     st.el.style.left = tx + '%';
     st.el.style.top = ty + '%';
+    positionBubble(who, dur);
     st.timer = window.setTimeout(function () {
       st.el.classList.remove('is-walking');
       st.holdUntil = Date.now() + 20000;
@@ -1537,8 +1559,7 @@
   }
 
   if (mapEl) {
-    mapEl.addEventListener('click', function (e) {
-      var t = e.target;
+    mapEl.addEventListener('click', function (e) {      var t = e.target;
       if (t.closest && (t.closest('.pin') || t.closest('.chara') || t.closest('.askpop'))) return;
       if (!askPop.hidden) { closeAsk(); return; }
       var r = mapEl.getBoundingClientRect();
@@ -1551,6 +1572,10 @@
       moveCharaTo(currentAuthor, tx, ty);
     });
   }
+
+  window.addEventListener('resize', function () {
+    Object.keys(roam).forEach(function (w) { positionBubble(w, 0); });
+  });
 
   function sendAsk(title) {
     var temp = {

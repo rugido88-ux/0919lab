@@ -572,7 +572,21 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   white-space: nowrap;
   opacity: .96;
   pointer-events: none;
-  transition: transform .22s ease, opacity .22s ease;
+  transition: transform .22s ease, opacity .22s ease, left .1s linear, top .1s linear;
+}
+.map__bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: 33;
+  pointer-events: none;
+}
+.map__bubbles .chara__bubble {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  transform: translate(-50%, -100%);
+  transition-property: left, top, opacity;
+  transition-timing-function: cubic-bezier(.42, .05, .58, .95), cubic-bezier(.42, .05, .58, .95), ease;
 }
 .chara__bubble::after {
   content: "";
@@ -592,7 +606,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 .chara--dk .chara__bubble { border-color: rgba(216, 210, 198, .95); }
 .chara--je .chara__bubble { border-color: rgba(232, 214, 206, .95); }
 .chara:hover .chara__bubble,
-.chara:focus-visible .chara__bubble { transform: translate(-50%, -4px) scale(1); opacity: 1; }
+.chara:focus-visible .chara__bubble { opacity: 1; }
 .chara:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
 
 .chara.is-walking .chara__body { animation: chara-bob .58s ease-in-out infinite alternate; }
@@ -717,7 +731,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   -webkit-tap-highlight-color: transparent;
 }
 .askpop__mini:hover { color: var(--ink-2); }
-.map.is-asking .chara__bubble { opacity: 0; transform: translate(-50%, -2px) scale(.88); }
+.map.is-asking .chara__bubble { opacity: 0; }
 .map.is-asking .chara:hover .chara__bubble { opacity: 0; }
 
 .map__ripple {

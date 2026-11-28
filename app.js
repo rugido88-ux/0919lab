@@ -1454,13 +1454,18 @@
 
   function newSpring() { return { x: 0, v: 0 }; }
 
-  /* semi-implicit Euler; a dropped frame must not launch the spring */
+  /* semi-implicit Euler, sub-stepped so a 35 fps pose rate doesn't bleed the
+     oscillation away; a dropped frame must not launch the spring */
   function stepSpring(sp, dt, omega, zeta) {
     if (!sp || (!sp.x && !sp.v)) return 0;
-    var a = -omega * omega * sp.x - 2 * zeta * omega * sp.v;
-    sp.v += a * dt;
-    sp.x += sp.v * dt;
-    /* sub-pixel stability: park the spring the moment it stops mattering,
+    var n = Math.min(4, Math.max(1, Math.ceil(dt / 0.012)));
+    var h = dt / n;
+    for (var i = 0; i < n; i++) {
+      var acc = -omega * omega * sp.x - 2 * zeta * omega * sp.v;
+      sp.v += acc * h;
+      sp.x += sp.v * h;
+    }
+    /* sub-degree stability: park the spring the moment it stops mattering,
        so a standing rig never shimmers at 0.01° */
     if (Math.abs(sp.x) < 0.02 && Math.abs(sp.v) < 0.4) { sp.x = 0; sp.v = 0; }
     return sp.x;
@@ -1470,8 +1475,8 @@
   function kickLag(st, dir, scale) {
     if (!st || !st.lag) return;
     var k = (scale === undefined ? 1 : scale) * (dir || 0);
-    st.lag.v += 38 * k;
-    if (st.armLag) st.armLag.v += 56 * k;
+    st.lag.v += 46 * k;
+    if (st.armLag) st.armLag.v += 76 * k;
   }
 
   /* ── build the six-part rig ─────────────── */
@@ -1853,9 +1858,10 @@
     if (st.amp < 0.004) st.amp = 0;
     if (st.amp > 0.996) st.amp = 1;
 
-    /* the two jolts that need follow-through: pushing off, and pulling up */
-    if (moving && !st.wasMoving) kickLag(st, st.dir, 1);
-    if (!moving && st.wasMoving) kickLag(st, st.dir, 0.72);
+    /* the two jolts that need follow-through: pushing off (the head falls
+       behind the body) and pulling up (the head carries on a beat longer) */
+    if (moving && !st.wasMoving) kickLag(st, -st.dir, 0.9);
+    if (!moving && st.wasMoving) kickLag(st, st.dir, 0.85);
     st.wasMoving = moving;
 
     /* head lags on a stiff spring, arms on a softer one — the offset between
@@ -1883,8 +1889,8 @@
     var flare = ARM_FLARE * a * Math.abs(s);
     var legL = LEG_SWING * a * s + 0.6 * breath;
     var legR = -LEG_SWING * a * s - 0.6 * breath;
-    var armL = -ARM_SWING * a * s - 1.3 * breath + ARM_OUT * a + flare + armD * 0.55;
-    var armR = ARM_SWING * a * s + 1.3 * breath - ARM_OUT * a - flare + armD * 0.55;
+    var armL = -ARM_SWING * a * s - 1.3 * breath + ARM_OUT * a + flare + armD * 0.7;
+    var armR = ARM_SWING * a * s + 1.3 * breath - ARM_OUT * a - flare + armD * 0.7;
     var headT = HEAD_TILT * a * Math.sin(st.phase * 2) + 1.1 * breath + lagD;
     /* alive idle: a slow lobe every ~19s, read as an occasional glance */
     var lobe = Math.max(0, Math.sin(t * 0.33));

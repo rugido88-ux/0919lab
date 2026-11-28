@@ -660,8 +660,18 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 .chara.is-walking .chara__body { animation: chara-bob .58s ease-in-out infinite alternate; }
 .chara.is-walking .chara__shadow { animation: chara-shadow .58s ease-in-out infinite alternate; }
 .chara.is-left .chara__img { transform: scaleX(-1); }
-.chara.is-hop .chara__body { animation: chara-hop .78s cubic-bezier(.3, .9, .35, 1) 1; }
-.chara.is-hop .chara__shadow { animation: chara-shadow .78s ease-in-out 1; }
+
+/* ── squash & stretch ────────────────────────────────────────────────
+   A hop is five beats: anticipation crouch → leap stretch → apex relax →
+   falling stretch → landing squash, then a damped spring back to rest.
+   Every pair keeps area constant (sx = 1 / sy), so the body reads as one
+   weight instead of a shrinking picture. Origin is 50% 100% — the feet. */
+.chara.is-hop .chara__body { animation: chara-hop .96s cubic-bezier(.24, .06, .3, 1) 1 both; }
+.chara.is-hop .chara__shadow { animation: chara-shadow .96s ease-in-out 1; }
+/* before a tapped walk: a short crouch that releases into the step */
+.chara.is-anticipating .chara__body { animation: chara-anticipate .11s cubic-bezier(.4, 0, .6, 1) both; }
+/* arrival: two damped bounces, each smaller than the last */
+.chara.is-settling .chara__body { animation: chara-settle .46s cubic-bezier(.2, .7, .3, 1) 1 both; }
 
 /* ── articulated rig: 6 stacked parts, pivots set inline from MEMBERS ──
    each part shares one canvas, so the layers register exactly and only
@@ -699,6 +709,10 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 /* the rig owns its own bounce, so the old CSS bob must not double up */
 .chara--rig.is-walking .chara__body { animation: none; }
 .chara--rig .chara__body { filter: drop-shadow(0 1px 0 rgba(80, 62, 40, .10)); }
+/* a tap can land mid-walk: the hop still has to play over the walk pose */
+.chara--rig.is-hop .chara__body { animation: chara-hop .96s cubic-bezier(.24, .06, .3, 1) 1 both; }
+.chara--rig.is-anticipating .chara__body { animation: chara-anticipate .11s cubic-bezier(.4, 0, .6, 1) both; }
+.chara--rig.is-settling .chara__body { animation: chara-settle .46s cubic-bezier(.2, .7, .3, 1) 1 both; }
 
 /* ── name pill: the calm default instead of a permanent speech bubble ── */
 .chara__pill {
@@ -744,10 +758,27 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 }
 @keyframes chara-hop {
   0% { transform: translateY(0) scale(1, 1); }
-  22% { transform: translateY(-16%) scale(.97, 1.04); }
-  46% { transform: translateY(0) scale(1.05, .94); }
-  64% { transform: translateY(-7%) scale(1, 1); }
-  82% { transform: translateY(0) scale(1.02, .98); }
+  9% { transform: translateY(0) scale(1.18, .85); }        /* anticipation crouch */
+  30% { transform: translateY(-15%) scale(.80, 1.25); }    /* leap: tall and thin */
+  45% { transform: translateY(-19%) scale(.85, 1.16); }    /* apex: weight catches up */
+  57% { transform: translateY(-2%) scale(.82, 1.22); }     /* falling: stretched again */
+  66% { transform: translateY(0) scale(1.39, .72); }       /* landing squash */
+  79% { transform: translateY(-2.6%) scale(.94, 1.07); }   /* rebound 1 */
+  90% { transform: translateY(0) scale(1.045, .957); }     /* rebound 2, smaller */
+  96% { transform: translateY(-.4%) scale(.995, 1.005); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes chara-anticipate {
+  0% { transform: translateY(0) scale(1, 1); }
+  62% { transform: translateY(0) scale(1.085, .925); }
+  88% { transform: translateY(0) scale(1.06, .945); }
+  100% { transform: translateY(0) scale(1.02, .98); }
+}
+@keyframes chara-settle {
+  0% { transform: translateY(0) scale(1.02, .98); }
+  30% { transform: translateY(-1.5%) scale(.972, 1.028); }
+  58% { transform: translateY(0) scale(1.03, .972); }
+  80% { transform: translateY(-.5%) scale(.99, 1.01); }
   100% { transform: translateY(0) scale(1, 1); }
 }
 @keyframes chara-pop {
@@ -762,13 +793,13 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 
 /* ── Pickle: the fixed assistant on the map ─── */
 .chara--pickle .chara__body {
-  animation: pickle-idle 3.4s ease-in-out infinite;
+  animation: pickle-idle 4.2s ease-in-out infinite;
 }
 .chara--pickle .chara__shadow {
   width: 112%;
   height: 22%;
   transform: translate(-50%, 26%);
-  animation: pickle-shadow 3.4s ease-in-out infinite;
+  animation: pickle-shadow 4.2s ease-in-out infinite;
 }
 .chara--pickle:hover .chara__body,
 .chara--pickle:focus-visible .chara__body { animation-play-state: paused; }
@@ -803,19 +834,24 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   vertical-align: 1px;
   animation: pickle-dot 2.6s ease-in-out infinite;
 }
+/* 콜리 floats on a slow breath: the rise and fall keep area constant,
+   so the blob swells a hair at the bottom of the breath instead of scaling */
 @keyframes pickle-idle {
-  0%, 100% { transform: translateY(0) scale(1, 1); }
-  50% { transform: translateY(-2.6%) scale(1.005, .995); }
+  0%, 100% { transform: translateY(0) scale(1.004, .996); }
+  34% { transform: translateY(-2.2%) scale(.994, 1.006); }
+  62% { transform: translateY(-2.9%) scale(.99, 1.01); }
+  82% { transform: translateY(-1.1%) scale(1.002, .998); }
 }
 @keyframes pickle-shadow {
   0%, 100% { transform: translate(-50%, 26%) scale(1); opacity: .92; }
-  50% { transform: translate(-50%, 26%) scale(.94); opacity: .72; }
+  40% { transform: translate(-50%, 26%) scale(.95); opacity: .8; }
+  68% { transform: translate(-50%, 26%) scale(.92); opacity: .72; }
 }
 @keyframes pickle-dot {
   0%, 100% { opacity: .45; }
   50% { opacity: 1; }
 }
-.chara--pickle.is-hop .chara__body { animation: chara-hop .78s cubic-bezier(.3, .9, .35, 1) 1; }
+.chara--pickle.is-hop .chara__body { animation: chara-hop .96s cubic-bezier(.24, .06, .3, 1) 1 both; animation-play-state: running; }
 
 /* ── ask popover (tap Pickle) ─────────── */
 .askpop {
@@ -943,6 +979,12 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   .chara.is-walking .chara__body,
   .chara.is-walking .chara__shadow,
   .chara.is-hop .chara__body,
+  .chara.is-anticipating .chara__body,
+  .chara.is-settling .chara__body,
+  .chara--rig.is-hop .chara__body,
+  .chara--rig.is-anticipating .chara__body,
+  .chara--rig.is-settling .chara__body,
+  .chara--pickle.is-hop .chara__body,
   .chara--pickle .chara__body,
   .chara--pickle .chara__shadow,
   .pickle__tag::before,

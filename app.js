@@ -1437,6 +1437,43 @@
   var STRIDE = 1.04;      // body-heights of travel per full gait cycle
   var LEG_SWING = 22, ARM_SWING = 18, HEAD_TILT = 2.5;
 
+  /* ── motion tuning (Disney 12 principles, in numbers) ──────────────
+     ARM_OUT: arms hang a hair away from the body instead of clipping it.
+     ARM_FLARE: extra outward swing at the passing pose, so the hand travels
+       an arc instead of a straight pendulum line over the hip.
+     STEP_CONTACT: footfall squash. Paired with a 0.42× lift at the pass and
+       volume-preserved (sx = 1/sy), it reads as weight, not as scaling.
+     SPRING_*: secondary motion for head + arms. ζ ≈ 0.26 puts 2–3 visible
+       oscillations after a stop or a landing, then rests. */
+  var ARM_OUT = 1.7, ARM_FLARE = 3.6, STEP_CONTACT = 0.055;
+  var SPRING_OMEGA = 2 * Math.PI * 2.6, SPRING_ZETA = 0.26;
+  var WALK_EASE = 'cubic-bezier(.36, .02, .22, 1)';   // slow-in, then a clean slow-out
+  var ROAM_EASE = 'cubic-bezier(.30, .05, .30, 1)';
+  var ANTICIPATE_MS = 112;                            // crouch before a tapped walk
+  var HOP_MS = 960;
+
+  function newSpring() { return { x: 0, v: 0 }; }
+
+  /* semi-implicit Euler; a dropped frame must not launch the spring */
+  function stepSpring(sp, dt, omega, zeta) {
+    if (!sp || (!sp.x && !sp.v)) return 0;
+    var a = -omega * omega * sp.x - 2 * zeta * omega * sp.v;
+    sp.v += a * dt;
+    sp.x += sp.v * dt;
+    /* sub-pixel stability: park the spring the moment it stops mattering,
+       so a standing rig never shimmers at 0.01° */
+    if (Math.abs(sp.x) < 0.02 && Math.abs(sp.v) < 0.4) { sp.x = 0; sp.v = 0; }
+    return sp.x;
+  }
+
+  /* an impulse on the head and arms, in the direction the body lags toward */
+  function kickLag(st, dir, scale) {
+    if (!st || !st.lag) return;
+    var k = (scale === undefined ? 1 : scale) * (dir || 0);
+    st.lag.v += 38 * k;
+    if (st.armLag) st.armLag.v += 56 * k;
+  }
+
   /* ── build the six-part rig ─────────────── */
   function buildPart(m, part) {
     var pic = document.createElement('picture');
@@ -1542,12 +1579,26 @@
     return el;
   }
 
+  /* one hop, driven from JS so the landing can kick the secondary springs
+     at the same instant the body squashes */
+  function jump(who, el) {
+    if (!el) return;
+    if (reduceMotion) return;
+    el.classList.remove('is-hop', 'is-settling');
+    void el.offsetWidth;
+    el.classList.add('is-hop');
+    window.clearTimeout(el.__hopTimer);
+    el.__hopTimer = window.setTimeout(function () { el.classList.remove('is-hop'); }, HOP_MS + 40);
+    var st = roam[who];
+    if (!st) return;
+    /* 9%: the crouch; 30%: the leap. Head and arms trail behind each beat. */
+    window.setTimeout(function () { kickLag(st, 1, 0.62); }, 92);
+    window.setTimeout(function () { kickLag(st, -1, 1.2); }, Math.round(HOP_MS * 0.63));
+  }
+
   function bindChara(el, m) {
     el.addEventListener('click', function () {
-      el.classList.remove('is-hop');
-      void el.offsetWidth;
-      el.classList.add('is-hop');
-      window.setTimeout(function () { el.classList.remove('is-hop'); }, 820);
+      jump(m.id, el);
 
       /* the assistant: hand it a job */
       if (m.kind !== 'person') {
@@ -1698,6 +1749,8 @@
       x: spot.x, y: spot.y, step: 0, paused: false,
       timer: null, sayTimer: null, sayUntil: 0, line: 0,
       phase: 0, amp: 0, lastRect: null, waveUntil: 0, openUntil: 0,
+      lag: newSpring(), armLag: newSpring(), lastNow: 0, wasMoving: false,
+      contact: 0, dir: 1, anticTimer: null, settleTimer: null,
       hover: false, isOpen: false, lastMood: undefined, primedAt: nowMs(),
       seed: Math.random() * 6.28, z: 0
     };
@@ -1752,6 +1805,7 @@
     var dy = ty - st.y;
     var dur = Math.max(850, Math.round(Math.sqrt(dx * dx + dy * dy) * m.speed));
     st.x = tx; st.y = ty;
+    st.el.style.transitionTimingFunction = ROAM_EASE;
     st.el.style.transitionDuration = dur + 'ms';
     st.el.classList.toggle('is-left', dx < -0.3);
     st.el.classList.add('is-walking');
@@ -1760,10 +1814,12 @@
     positionBubble(who, dur);
     window.clearTimeout(st.timer);
     st.timer = window.setTimeout(function () {
-      st.el.classList.remove('is-walking');
+      st.el.classList.remove('is-walking', 'is-anticipating');
       if (st.paused) return;
       var w = m.wait;
-      var pause = Math.round(w[0] + Math.random() * (w[1] - w[0]));
+      /* idle must stay long enough for the follow-through to die out:
+         ~300ms is the floor, the config waits are longer */
+      var pause = Math.max(340, Math.round(w[0] + Math.random() * (w[1] - w[0])));
       st.timer = window.setTimeout(function () { walkStep(who); }, pause);
     }, dur + 140);
   }
@@ -1779,38 +1835,69 @@
   }
 
   function poseRig(st, r, now) {
+    var dt = st.lastNow ? (now - st.lastNow) / 1000 : 0.016;
+    st.lastNow = now;
+    if (dt > 0.05) dt = 0.05;   /* a stalled tab must not fling the springs */
+    if (dt < 0) dt = 0;
+
     var dx = st.lastRect ? r.left - st.lastRect.left : 0;
     var dy = st.lastRect ? r.top - st.lastRect.top : 0;
     st.lastRect = { left: r.left, top: r.top };
     var dist = Math.sqrt(dx * dx + dy * dy);
     var h = r.height || 150;
 
-    var moving = dist > 0.4;
+    var moving = dist > (st.wasMoving ? 0.25 : 0.4);   // hysteresis: no flicker at rest
+    if (dx < -0.15) st.dir = -1;
+    else if (dx > 0.15) st.dir = 1;
     st.amp += ((moving ? 1 : 0) - st.amp) * (moving ? 0.26 : 0.13);
     if (st.amp < 0.004) st.amp = 0;
     if (st.amp > 0.996) st.amp = 1;
+
+    /* the two jolts that need follow-through: pushing off, and pulling up */
+    if (moving && !st.wasMoving) kickLag(st, st.dir, 1);
+    if (!moving && st.wasMoving) kickLag(st, st.dir, 0.72);
+    st.wasMoving = moving;
+
+    /* head lags on a stiff spring, arms on a softer one — the offset between
+       the two is the overlap that keeps a stop from looking pasted on */
+    var lagD = stepSpring(st.lag, dt, SPRING_OMEGA, SPRING_ZETA);
+    var armD = stepSpring(st.armLag, dt, SPRING_OMEGA * 0.78, SPRING_ZETA + 0.02);
+
     st.phase += (dist / (h * STRIDE)) * Math.PI * 2;
     if (st.phase > 6283) st.phase %= Math.PI * 2;   /* keep sin() precise on long walks */
+    /* every footfall is a small collision: pass it on as a tiny impulse */
+    var contact = Math.floor(st.phase / Math.PI);
+    if (contact !== st.contact) {
+      st.contact = contact;
+      if (st.amp > 0.5) kickLag(st, st.dir, 0.15 * st.amp);
+    }
 
     var a = st.amp, s = Math.sin(st.phase), c = Math.cos(st.phase);
     var idle = 1 - a;
     var t = now / 1000 + st.seed;
     var breath = Math.sin(t * 1.15) * idle;
+    var slow = (1 - Math.cos(t * 0.62)) * 0.5 * idle;   /* 0..1 over ~10s */
 
+    /* arms: swing, plus an outward bias and a flare at the passing pose so the
+       hand follows an arc; nothing is ever allowed to swing across the face */
+    var flare = ARM_FLARE * a * Math.abs(s);
     var legL = LEG_SWING * a * s + 0.6 * breath;
     var legR = -LEG_SWING * a * s - 0.6 * breath;
-    var armL = -ARM_SWING * a * s - 1.3 * breath;
-    var armR = ARM_SWING * a * s + 1.3 * breath;
-    var headT = HEAD_TILT * a * Math.sin(st.phase * 2) + 1.1 * breath;
+    var armL = -ARM_SWING * a * s - 1.3 * breath + ARM_OUT * a + flare + armD * 0.55;
+    var armR = ARM_SWING * a * s + 1.3 * breath - ARM_OUT * a - flare + armD * 0.55;
+    var headT = HEAD_TILT * a * Math.sin(st.phase * 2) + 1.1 * breath + lagD;
+    /* alive idle: a slow lobe every ~19s, read as an occasional glance */
+    var lobe = Math.max(0, Math.sin(t * 0.33));
+    headT += lobe * lobe * 2.2 * idle;
 
     /* greeting wave: the near arm swings up beside the head and waggles */
     var wave = st.waveUntil > now
       ? Math.sin(Math.PI * Math.min(1, Math.max(0, (st.waveUntil - now) / 1700)))
       : 0;
     if (wave > 0.002) {
-      var waggle = Math.sin(t * 15) * 11;
-      armR = armR * (1 - wave) + (-104 + waggle) * wave;
-      headT = headT * (1 - wave) - 3 * wave;
+      var waggle = Math.sin(t * 15) * 9;
+      armR = armR * (1 - wave) + (-96 + waggle) * wave;
+      headT = headT * (1 - wave) - 2.6 * wave;
       legL *= (1 - wave);
       legR *= (1 - wave);
     }
@@ -1822,9 +1909,17 @@
     setAngle(st, 'head', headT);
 
     if (st.frame) {
-      var bounce = -3 * a * Math.abs(s) + 0.8 * idle * Math.sin(t * 1.9);
-      var roll = 0.7 * a * c;
-      st.frame.style.transform = 'translate3d(0,' + bounce.toFixed(2) + 'px,0) rotate(' + roll.toFixed(2) + 'deg)';
+      /* weight: squash on the plant, a little lift at the pass, and a breath
+         at rest — always with sx = 1/sy so area (and therefore volume) holds */
+      var plant = c * c, pass = s * s;
+      var sy = 1 - STEP_CONTACT * a * plant + STEP_CONTACT * 0.42 * a * pass;
+      sy -= 0.008 * idle * (1 - Math.cos(t * 1.15)) * 0.5;
+      var sx = 1 / sy;
+      var bounce = -3 * a * Math.abs(s) + (0.9 + 0.7 * slow) * idle * Math.sin(t * 1.15);
+      var roll = 0.7 * a * c - lagD * 0.22;
+      var tf = 'translate3d(0,' + bounce.toFixed(2) + 'px,0) rotate(' + roll.toFixed(2)
+        + 'deg) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+      if (st.frame.__tf !== tf) { st.frame.__tf = tf; st.frame.style.transform = tf; }
     }
   }
 
@@ -1950,25 +2045,53 @@
     var dy = ty - st.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
     window.clearTimeout(st.timer);
+    window.clearTimeout(st.anticTimer);
     st.paused = false;
     st.holdUntil = 0;
-    st.x = tx;
-    st.y = ty;
-    if (reduceMotion) {
+    st.el.classList.remove('is-settling');
+    if (reduceMotion || dist < 0.6) {
+      st.x = tx;
+      st.y = ty;
       st.el.style.left = tx + '%';
       st.el.style.top = ty + '%';
       positionBubble(who, 0);
       return;
     }
+    /* anticipation: the body crouches for ~100ms and faces the target before
+       it commits; the step itself then eases in and settles into arrival */
+    if (dx < -0.3) st.el.classList.add('is-left');
+    else if (dx > 0.3) st.el.classList.remove('is-left');
+    st.el.classList.remove('is-anticipating');
+    void st.el.offsetWidth;
+    st.el.classList.add('is-anticipating');
+    st.anticTimer = window.setTimeout(function () {
+      st.el.classList.remove('is-anticipating');
+      startWalkTo(st, who, tx, ty, dist, cfg);
+    }, ANTICIPATE_MS);
+  }
+
+  function startWalkTo(st, who, tx, ty, dist, cfg) {
+    var dx = tx - st.x;
     var dur = Math.max(420, Math.round(dist * cfg.speed));
+    st.x = tx;
+    st.y = ty;
+    st.el.style.transitionTimingFunction = WALK_EASE;
     st.el.style.transitionDuration = dur + 'ms';
-    st.el.classList.toggle('is-left', dx < -0.3);
     st.el.classList.add('is-walking');
     st.el.style.left = tx + '%';
     st.el.style.top = ty + '%';
     positionBubble(who, dur);
+    window.clearTimeout(st.timer);
     st.timer = window.setTimeout(function () {
       st.el.classList.remove('is-walking');
+      /* arrival settle: two damped bounces, plus a nudge to the springs so the
+         head and arms come to rest a beat after the feet do */
+      st.el.classList.remove('is-settling');
+      void st.el.offsetWidth;
+      st.el.classList.add('is-settling');
+      window.clearTimeout(st.settleTimer);
+      st.settleTimer = window.setTimeout(function () { st.el.classList.remove('is-settling'); }, 480);
+      kickLag(st, st.dir, 0.9);
       st.holdUntil = Date.now() + 20000;
       st.timer = window.setTimeout(function () { walkStep(who); }, 20000);
     }, dur + 140);

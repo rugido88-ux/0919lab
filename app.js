@@ -1,17 +1,23 @@
 /* ═══════════════════════════════════════════
-   스튜디오 공구일구 — app
-   static, zero build, localStorage persistence
+   연구일구 · 0919 Creative Lab — app
+   static, zero build, Supabase realtime sync
    ═══════════════════════════════════════════ */
 (function () {
   'use strict';
 
   var PASSCODE = '0919';
+
+  var SUPA = {
+    url: 'https://eijkcyfqleknhkyybrrl.supabase.co',
+    key: 'sb_publishable_Ax5uXBajGxczQhemnCiVOw_qbLHCvIO',
+    table: '/rest/v1/lab_items',
+    pollMs: 10000
+  };
+
   var KEY = {
     unlocked: 'co.unlocked',
-    project: 'co.prep.project.v1',
-    trip: 'co.prep.trip.v1',
-    dates: 'co.dates.v1',
-    notes: 'co.notes.v1'
+    author: 'co.author',
+    cache: 'co.cache.v2'
   };
 
   /* ── storage helpers ─────────────────────── */
@@ -23,6 +29,27 @@
   }
   function save(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  /* ── tiny dom helpers ────────────────────── */
+  function text(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('is-on');
+    window.clearTimeout(toast._t);
+    toast._t = window.setTimeout(function () { el.classList.remove('is-on'); }, 3800);
   }
 
   /* ── date helpers (Korea time) ───────────── */
@@ -54,8 +81,9 @@
     var wd = { Sun: '일', Mon: '월', Tue: '화', Wed: '수', Thu: '목', Fri: '금', Sat: '토' }[p.weekday] || '';
     return Number(p.month) + '월 ' + Number(p.day) + '일 ' + wd + '요일';
   }
-  function stamp(ts) {
+  function stamp(ts, withYear) {
     var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
     var mm = String(d.getMonth() + 1);
     var dd = String(d.getDate());
     var hh = String(d.getHours()).padStart(2, '0');
@@ -138,6 +166,7 @@
     entered = '';
     busy = false;
     paintDots();
+    stopPolling();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
@@ -154,6 +183,7 @@
       v.classList.toggle('is-active', v.id === 'view-' + name);
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (html.classList.contains('is-unlocked')) refresh(true);
   }
 
   tabs.forEach(function (t) {
@@ -164,81 +194,301 @@
     el.addEventListener('click', function () { goTo(el.getAttribute('data-goto')); });
   });
 
+  /* ═══════════════════════════════════════════
+     SYNC — Supabase lab_items
+     rows: id · room · kind · category · title · done · author · created_at
+     room    project | trip | date | memo
+     kind    check | idea | memo
+     category  체크 항목 키(p1..t6) · 아이디어 카테고리 · 메모는 ''
+     ═══════════════════════════════════════════ */
+
+  var state = {
+    items: [],
+    loaded: false,
+    fetching: false,
+    online: false,
+    pending: 0   // optimistic writes in flight — polling skips while > 0
+  };
+
+  function api(query, opts) {
+    opts = opts || {};
+    var headers = {
+      'apikey': SUPA.key,
+      'Content-Type': 'application/json',
+      'Prefer': opts.prefer || 'return=representation'
+    };
+    var init = { method: opts.method || 'GET', headers: headers };
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    return fetch(SUPA.url + SUPA.table + (query || ''), init).then(function (res) {
+      return res.text().then(function (body) {
+        if (!res.ok) {
+          var err = new Error('HTTP ' + res.status);
+          err.detail = body;
+          throw err;
+        }
+        if (!body) return [];
+        try { return JSON.parse(body); } catch (e) { return []; }
+      });
+    });
+  }
+
+  function norm(row) {
+    return {
+      id: row.id,
+      room: row.room || '',
+      kind: row.kind || '',
+      category: row.category || '',
+      title: row.title || '',
+      done: !!row.done,
+      author: String(row.author || '').toUpperCase(),
+      at: row.created_at ? Date.parse(row.created_at) : (typeof row.at === 'number' ? row.at : Date.now())
+    };
+  }
+
+  function setOnline(flag) {
+    state.online = flag;
+    var badge = document.getElementById('syncBadge');
+    if (!badge) return;
+    badge.classList.toggle('is-off', !flag);
+    var label = badge.querySelector('.sync__label');
+    if (label) label.textContent = flag ? '실시간 공유 중 · DK × JE' : '연결 끊김 · 마지막 상태';
+  }
+
+  function refresh(silent) {
+    if (state.fetching) return Promise.resolve();
+    state.fetching = true;
+    return api('?select=*&order=created_at.desc')
+      .then(function (rows) {
+        state.items = rows.map(norm);
+        state.loaded = true;
+        setOnline(true);
+        save(KEY.cache, state.items);
+        renderAll();
+      })
+      .catch(function () {
+        setOnline(false);
+        if (!state.loaded) {
+          var cached = load(KEY.cache, null);
+          if (Array.isArray(cached) && cached.length) {
+            state.items = cached.map(norm);
+            state.loaded = true;
+            renderAll();
+          }
+        }
+        if (!silent) toast('연결이 잠시 흔들렸어요 — 마지막으로 받은 상태를 보여드려요');
+      })
+      .then(function () { state.fetching = false; });
+  }
+
+  var pollTimer = null;
+  function startPolling() {
+    stopPolling();
+    pollTimer = window.setInterval(function () {
+      if (document.hidden) return;
+      if (state.pending > 0) return;
+      refresh(true);
+    }, SUPA.pollMs);
+  }
+  function stopPolling() {
+    if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!html.classList.contains('is-unlocked')) return;
+    if (!document.hidden && state.pending === 0) refresh(true);
+  });
+
+  /* ── author (DK / JE) ────────────────────── */
+  var AUTHORS = ['DK', 'JE'];
+  var currentAuthor = (function () {
+    var saved = load(KEY.author, null);
+    return AUTHORS.indexOf(saved) >= 0 ? saved : 'DK';
+  })();
+
+  function paintAuthor() {
+    Array.prototype.forEach.call(document.querySelectorAll('#authorToggle .author__btn'), function (btn) {
+      var on = btn.getAttribute('data-author') === currentAuthor;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#authorToggle .author__btn'), function (btn) {
+    btn.addEventListener('click', function () {
+      currentAuthor = btn.getAttribute('data-author');
+      save(KEY.author, currentAuthor);
+      paintAuthor();
+    });
+  });
+
   /* ── checklists ──────────────────────────── */
+  var CHECK_ROOMS = {
+    project: ['p1', 'p2', 'p3'],
+    trip: ['t1', 't2', 't3', 't4', 't5', 't6']
+  };
   var CHECK_DEFAULTS = {
     project: { p1: true, p2: false, p3: false },
     trip: { t1: true, t2: false, t3: false, t4: false, t5: false, t6: false }
   };
 
-  var checkState = {
-    project: Object.assign({}, CHECK_DEFAULTS.project, load(KEY.project, {})),
-    trip: Object.assign({}, CHECK_DEFAULTS.trip, load(KEY.trip, {}))
-  };
-
-  function applyChecklist(name) {
-    var list = document.querySelector('.check[data-check="' + name + '"]');
-    if (!list) return;
-    var items = list.querySelectorAll('.check__item');
-    var done = 0;
-    Array.prototype.forEach.call(items, function (li) {
-      var id = li.getAttribute('data-id');
-      var on = !!checkState[name][id];
-      li.classList.toggle('is-done', on);
-      li.querySelector('.check__box').setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (on) done += 1;
-    });
-    var label = done + ' / ' + items.length;
-    if (name === 'project') {
-      document.getElementById('projProgress').textContent = label;
-      document.getElementById('statProject').textContent = label;
-    } else {
-      document.getElementById('tripProgress').textContent = label;
-      document.getElementById('statTrip').textContent = label;
+  function checkRow(room, key) {
+    for (var i = 0; i < state.items.length; i++) {
+      var r = state.items[i];
+      if (r.room === room && r.kind === 'check' && r.category === key) return r;
     }
-    return { done: done, total: items.length };
+    return null;
+  }
+  function checkDone(room, key) {
+    var r = checkRow(room, key);
+    return r ? r.done : !!CHECK_DEFAULTS[room][key];
+  }
+  function checkCount(room) {
+    var keys = CHECK_ROOMS[room], done = 0, missing = false;
+    keys.forEach(function (k) {
+      if (!checkRow(room, k)) missing = true;
+      if (checkDone(room, k)) done += 1;
+    });
+    return { done: done, total: keys.length, missing: missing };
+  }
+
+  function renderChecklists() {
+    Object.keys(CHECK_ROOMS).forEach(function (room) {
+      var list = document.querySelector('.check[data-check="' + room + '"]');
+      if (!list) return;
+      var items = list.querySelectorAll('.check__item');
+      var done = 0;
+      Array.prototype.forEach.call(items, function (li) {
+        var id = li.getAttribute('data-id');
+        var on = checkDone(room, id);
+        li.classList.toggle('is-done', on);
+        li.querySelector('.check__box').setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) done += 1;
+      });
+      var label = done + ' / ' + items.length;
+      if (room === 'project') {
+        text('projProgress', label);
+        text('statProject', label);
+      } else {
+        text('tripProgress', label);
+        text('statTrip', label);
+      }
+    });
+  }
+
+  function checkTitle(li) {
+    var el = li.querySelector('.check__label') || li.querySelector('.check__text');
+    return el ? el.textContent.trim() : '';
+  }
+
+  function toggleCheck(room, key, li) {
+    var row = checkRow(room, key);
+    var next = !checkDone(room, key);
+    var prev = row ? row.done : null;
+    var wasLoaded = state.loaded;
+
+    if (row) {
+      row.done = next;
+    } else {
+      state.items.push({
+        id: 'tmp-' + Date.now(), room: room, kind: 'check', category: key,
+        title: checkTitle(li), done: next, author: currentAuthor, at: Date.now()
+      });
+    }
+    renderChecklists();
+    renderPins();
+
+    state.pending += 1;
+    var request;
+    if (row) {
+      request = api('?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { done: next } })
+        .then(function (rows) {
+          if (rows && rows[0]) {
+            var fresh = norm(rows[0]);
+            var idx = state.items.indexOf(row);
+            if (idx >= 0) state.items[idx] = fresh;
+          }
+        });
+    } else {
+      request = api('', {
+        method: 'POST',
+        body: { room: room, kind: 'check', category: key, title: checkTitle(li), done: next, author: currentAuthor }
+      }).then(function (rows) {
+        var tmp = null;
+        for (var i = 0; i < state.items.length; i++) {
+          if (state.items[i].room === room && state.items[i].kind === 'check' && state.items[i].category === key) {
+            tmp = state.items[i];
+            break;
+          }
+        }
+        if (tmp && rows && rows[0]) state.items[state.items.indexOf(tmp)] = norm(rows[0]);
+      });
+    }
+
+    request.catch(function () {
+      if (row) row.done = prev;
+      else {
+        state.items = state.items.filter(function (r) {
+          return !(r.room === room && r.kind === 'check' && r.category === key && String(r.id).indexOf('tmp-') === 0);
+        });
+      }
+      renderAll();
+      toast('체크를 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+      if (!wasLoaded) refresh(true);
+    });
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.check'), function (list) {
-    var name = list.getAttribute('data-check');
+    var room = list.getAttribute('data-check');
     list.addEventListener('click', function (e) {
       var box = e.target.closest('.check__box');
       if (!box) return;
       var li = box.closest('.check__item');
-      var id = li.getAttribute('data-id');
-      checkState[name][id] = !checkState[name][id];
-      save(KEY[name], checkState[name]);
-      applyChecklist(name);
-      renderPins();
+      toggleCheck(room, li.getAttribute('data-id'), li);
     });
   });
 
   /* ── date ideas ──────────────────────────── */
-  var SEED_DATES = [
-    { id: 'd1', cat: '등산·러닝', title: '수락산 석림사 원점회귀 코스' },
-    { id: 'd2', cat: '등산·러닝', title: '관악산 낙성대 코스 · 능선 일몰' },
-    { id: 'd3', cat: '등산·러닝', title: '북한산 둘레길 짧게 걷기' },
-    { id: 'd4', cat: '등산·러닝', title: '한강 여의도 러닝 · 노을 시간' },
-    { id: 'd5', cat: '등산·러닝', title: '오사카성 해자 러닝 (여행 Day 2)' },
-    { id: 'd6', cat: '카페·맛집', title: '합정 로스터리 카페 투어' },
-    { id: 'd7', cat: '카페·맛집', title: '성수동 브런치 & 편집숍' },
-    { id: 'd8', cat: '카페·맛집', title: '연남동 노을 카페에서 사진 남기기' },
-    { id: 'd9', cat: '전시·야경', title: '국립현대미술관 서울 전시 보기' },
-    { id: 'd10', cat: '전시·야경', title: '남산 케이블카 · N서울타워 야경' },
-    { id: 'd11', cat: '전시·야경', title: '한강 노을 피크닉' },
-    { id: 'd12', cat: '전시·야경', title: '나카노시마 빛의 르네상스 (여행 중)' }
-  ].map(function (d) { return Object.assign({ done: false }, d); });
-
-  var ideas = load(KEY.dates, null);
-  if (!Array.isArray(ideas) || !ideas.length) ideas = SEED_DATES.slice();
   var activeCat = 'all';
-
   var ideaList = document.getElementById('dateList');
   var ideaEmpty = document.getElementById('dateEmpty');
+  var lastIdeaSig = null;
 
-  function renderIdeas() {
-    var shown = ideas.filter(function (d) { return activeCat === 'all' || d.cat === activeCat; });
+  function ideaRows() {
+    return state.items.filter(function (r) { return r.room === 'date' && r.kind === 'idea'; });
+  }
+  function noteRows() {
+    return state.items.filter(function (r) { return r.room === 'memo' && r.kind === 'memo'; });
+  }
+  function signature(list) {
+    return list.map(function (r) {
+      return [r.id, r.done ? 1 : 0, r.category, r.author, r.title].join('~');
+    }).join('|');
+  }
+
+  function authorChip(author) {
+    var who = document.createElement('span');
+    var a = (author || 'DK').toUpperCase();
+    who.className = 'who ' + (a === 'JE' ? 'who--je' : 'who--dk');
+    who.textContent = a;
+    who.title = a === 'JE' ? '지은 님이 남김' : '도경 님이 남김';
+    return who;
+  }
+
+  function renderIdeas(force) {
+    var all = ideaRows();
+    var shown = all.filter(function (d) { return activeCat === 'all' || d.category === activeCat; });
+    var sig = signature(shown) + '#' + activeCat;
+    if (!force && sig === lastIdeaSig) {
+      text('dateCount', all.length + '개');
+      text('statDate', String(all.length));
+      return;
+    }
+    lastIdeaSig = sig;
+
     ideaList.textContent = '';
-
     shown.forEach(function (idea) {
       var li = document.createElement('li');
       li.className = 'idea' + (idea.done ? ' is-done' : '');
@@ -250,43 +500,86 @@
       box.setAttribute('aria-pressed', idea.done ? 'true' : 'false');
       box.setAttribute('aria-label', idea.done ? '완료 취소' : '완료 표시');
       box.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.4l3.2 3.2L15 6.6"/></svg>';
-      box.addEventListener('click', function () {
-        idea.done = !idea.done;
-        save(KEY.dates, ideas);
-        renderIdeas();
-        renderPins();
-      });
+      box.addEventListener('click', function () { toggleIdea(idea); });
 
-      var text = document.createElement('span');
-      text.className = 'idea__text';
-      text.textContent = idea.title;
+      var body = document.createElement('span');
+      body.className = 'idea__body';
+
+      var line = document.createElement('span');
+      line.className = 'idea__line';
+
+      var txt = document.createElement('span');
+      txt.className = 'idea__text';
+      txt.textContent = idea.title;
 
       var tag = document.createElement('span');
       tag.className = 'idea__tag';
-      tag.textContent = idea.cat;
+      tag.textContent = idea.category || '기타';
 
       var del = document.createElement('button');
       del.type = 'button';
       del.className = 'idea__del';
       del.setAttribute('aria-label', '삭제');
       del.textContent = '×';
-      del.addEventListener('click', function () {
-        ideas = ideas.filter(function (d) { return d.id !== idea.id; });
-        save(KEY.dates, ideas);
-        renderIdeas();
-        renderPins();
-      });
+      del.addEventListener('click', function () { removeItem(idea, '아이디어'); });
+
+      line.appendChild(txt);
+      body.appendChild(line);
+      if (idea.author) body.appendChild(authorChip(idea.author));
 
       li.appendChild(box);
-      li.appendChild(text);
+      li.appendChild(body);
       li.appendChild(tag);
       li.appendChild(del);
       ideaList.appendChild(li);
     });
 
     ideaEmpty.hidden = shown.length !== 0;
-    document.getElementById('dateCount').textContent = ideas.length + '개';
-    document.getElementById('statDate').textContent = String(ideas.length);
+    text('dateCount', all.length + '개');
+    text('statDate', String(all.length));
+  }
+
+  function toggleIdea(idea) {
+    var prev = idea.done;
+    idea.done = !prev;
+    renderIdeas(true);
+    renderPins();
+
+    state.pending += 1;
+    api('?id=eq.' + encodeURIComponent(idea.id), { method: 'PATCH', body: { done: idea.done } })
+      .catch(function () {
+        idea.done = prev;
+        renderIdeas(true);
+        renderPins();
+        toast('완료 표시를 저장하지 못했어요');
+      })
+      .then(function () {
+        state.pending -= 1;
+        save(KEY.cache, state.items);
+      });
+  }
+
+  function removeItem(item, label) {
+    var idx = state.items.indexOf(item);
+    if (idx < 0) return;
+    state.items.splice(idx, 1);
+    renderIdeas(true);
+    renderNotes(true);
+    renderPins();
+
+    state.pending += 1;
+    api('?id=eq.' + encodeURIComponent(item.id), { method: 'DELETE', prefer: 'return=minimal' })
+      .catch(function () {
+        state.items.splice(idx, 0, item);
+        renderIdeas(true);
+        renderNotes(true);
+        renderPins();
+        toast(label + '를 지우지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+      })
+      .then(function () {
+        state.pending -= 1;
+        save(KEY.cache, state.items);
+      });
   }
 
   document.getElementById('dateChips').addEventListener('click', function (e) {
@@ -296,7 +589,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) {
       c.classList.toggle('is-active', c === chip);
     });
-    renderIdeas();
+    renderIdeas(true);
   });
 
   document.getElementById('dateForm').addEventListener('submit', function (e) {
@@ -304,60 +597,87 @@
     var input = document.getElementById('dateTitle');
     var title = input.value.trim();
     if (!title) { input.focus(); return; }
-    ideas.unshift({
-      id: 'd' + Date.now(),
-      cat: document.getElementById('dateCat').value,
-      title: title,
-      done: false
-    });
-    save(KEY.dates, ideas);
+    var cat = document.getElementById('dateCat').value;
+    var temp = {
+      id: 'tmp-' + Date.now(), room: 'date', kind: 'idea', category: cat,
+      title: title, done: false, author: currentAuthor, at: Date.now()
+    };
+    state.items.unshift(temp);
     input.value = '';
-    renderIdeas();
+    renderIdeas(true);
     renderPins();
     input.focus();
+
+    state.pending += 1;
+    api('', {
+      method: 'POST',
+      body: { room: 'date', kind: 'idea', category: cat, title: title, done: false, author: currentAuthor }
+    }).then(function (rows) {
+      var idx = state.items.indexOf(temp);
+      if (idx < 0) return;
+      if (rows && rows[0]) state.items[idx] = norm(rows[0]);
+      else state.items.splice(idx, 1);
+      renderIdeas(true);
+      renderPins();
+    }).catch(function () {
+      var idx = state.items.indexOf(temp);
+      if (idx >= 0) state.items.splice(idx, 1);
+      renderIdeas(true);
+      renderPins();
+      if (!input.value) input.value = title;
+      toast('아이디어를 저장하지 못했어요 — 다시 추가해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+    });
   });
 
   /* ── memos ───────────────────────────────── */
-  var notes = load(KEY.notes, []);
-  if (!Array.isArray(notes)) notes = [];
   var noteList = document.getElementById('noteList');
   var memoEmpty = document.getElementById('memoEmpty');
+  var lastNoteSig = null;
 
-  function renderNotes() {
+  function renderNotes(force) {
+    var all = noteRows();
+    var sig = signature(all);
+    if (!force && sig === lastNoteSig) return;
+    lastNoteSig = sig;
+
     noteList.textContent = '';
-    notes.forEach(function (note) {
+    all.forEach(function (note) {
       var card = document.createElement('article');
       card.className = 'note';
+      card.setAttribute('data-id', note.id);
 
-      var text = document.createElement('p');
-      text.className = 'note__text';
-      text.textContent = note.text;
+      var body = document.createElement('p');
+      body.className = 'note__text';
+      body.textContent = note.title;
 
       var foot = document.createElement('div');
       foot.className = 'note__foot';
 
+      var meta = document.createElement('span');
+      meta.className = 'note__meta';
+      if (note.author) meta.appendChild(authorChip(note.author));
+
       var time = document.createElement('span');
       time.className = 'note__time';
-      time.textContent = stamp(note.at);
+      time.textContent = note.at ? stamp(note.at) : '방금';
+      meta.appendChild(time);
 
       var del = document.createElement('button');
       del.type = 'button';
       del.className = 'note__del';
       del.textContent = '삭제';
-      del.addEventListener('click', function () {
-        notes = notes.filter(function (n) { return n.id !== note.id; });
-        save(KEY.notes, notes);
-        renderNotes();
-        renderPins();
-      });
+      del.addEventListener('click', function () { removeItem(note, '메모'); });
 
-      foot.appendChild(time);
+      foot.appendChild(meta);
       foot.appendChild(del);
-      card.appendChild(text);
+      card.appendChild(body);
       card.appendChild(foot);
       noteList.appendChild(card);
     });
-    memoEmpty.hidden = notes.length !== 0;
+    memoEmpty.hidden = all.length !== 0;
   }
 
   var memoText = document.getElementById('memoText');
@@ -370,13 +690,40 @@
     e.preventDefault();
     var v = memoText.value.trim();
     if (!v) { memoText.focus(); return; }
-    notes.unshift({ id: 'n' + Date.now(), text: v, at: Date.now() });
-    save(KEY.notes, notes);
+    var temp = {
+      id: 'tmp-' + Date.now(), room: 'memo', kind: 'memo', category: '',
+      title: v, done: false, author: currentAuthor, at: Date.now()
+    };
+    state.items.unshift(temp);
     memoText.value = '';
     memoCount.textContent = '0 / 500';
-    renderNotes();
+    renderNotes(true);
     renderPins();
     memoText.focus();
+
+    state.pending += 1;
+    api('', {
+      method: 'POST',
+      body: { room: 'memo', kind: 'memo', category: '', title: v, done: false, author: currentAuthor }
+    }).then(function (rows) {
+      var idx = state.items.indexOf(temp);
+      if (idx < 0) return;
+      if (rows && rows[0]) state.items[idx] = norm(rows[0]);
+      else state.items.splice(idx, 1);
+      renderNotes(true);
+      renderPins();
+    }).catch(function () {
+      var idx = state.items.indexOf(temp);
+      if (idx >= 0) state.items.splice(idx, 1);
+      renderNotes(true);
+      renderPins();
+      if (!memoText.value) memoText.value = v;
+      memoCount.textContent = memoText.value.length + ' / 500';
+      toast('메모를 저장하지 못했어요 — 다시 남겨 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+    });
   });
 
   /* ── office map pins ─────────────────────── */
@@ -390,40 +737,42 @@
 
   function pinCopy(key) {
     if (key === 'project') {
-      var p = checkState.project;
-      var total = 3;
-      var done = [p.p1, p.p2, p.p3].filter(Boolean).length;
-      var body = (!p.p2 && !p.p3)
-        ? '출력용 시안은 전달됐고, 인쇄처 실물 목업 확인과 원물 표기 확정이 남아 있어요.'
-        : (done === total ? '시안·목업·원물 표기까지 모두 확인 완료. 이제 양산 일정만 남았어요.'
-          : '한 걸음씩 정리 중이에요. 남은 항목은 아래 체크리스트에서 볼 수 있어요.');
-      return { meta: '체크 ' + done + ' / ' + total + ' 완료', body: body };
+      var p = checkCount('project');
+      var body;
+      if (!checkDone('project', 'p2') && !checkDone('project', 'p3')) {
+        body = '출력용 시안은 전달됐고, 인쇄처 실물 목업 확인과 원물 표기 확정이 남아 있어요.';
+      } else if (p.done === p.total) {
+        body = '시안·목업·원물 표기까지 모두 확인 완료. 이제 양산 일정만 남았어요.';
+      } else {
+        body = '한 걸음씩 정리 중이에요. 남은 항목은 아래 체크리스트에서 볼 수 있어요.';
+      }
+      return { meta: '체크 ' + p.done + ' / ' + p.total + ' 완료', body: body };
     }
     if (key === 'trip') {
-      var t = checkState.trip;
-      var total2 = 6;
-      var done2 = [t.t1, t.t2, t.t3, t.t4, t.t5, t.t6].filter(Boolean).length;
+      var t = checkCount('trip');
       var when = ddayLabel();
-      var head = when.indexOf('D-') === 0 ? when + ' · ' : (when === 'D-DAY' ? 'D-DAY · ' : when + ' · ');
+      var head = when === 'D-DAY' ? 'D-DAY · ' : when + ' · ';
       return {
-        meta: '준비 ' + done2 + ' / ' + total2 + ' 완료',
+        meta: '준비 ' + t.done + ' / ' + t.total + ' 완료',
         body: head + '12.18 15:05 인천 출발 · 호텔 니코 3박 · 마지막 날 교토 데이트립.'
       };
     }
     if (key === 'date') {
-      var left = ideas.filter(function (d) { return !d.done; }).length;
+      var list = ideaRows();
+      var left = list.filter(function (d) { return !d.done; }).length;
       return {
-        meta: '아이디어 ' + ideas.length + '개',
-        body: left === ideas.length
+        meta: '아이디어 ' + list.length + '개',
+        body: left === list.length
           ? '등산·러닝, 카페·맛집, 전시·야경. 아직 하나도 지우지 않았어요 — 이번 주에 하나 골라볼까요?'
           : '아직 ' + left + '개 남았어요. 지워간 만큼 우리 기록이 쌓입니다.'
       };
     }
+    var notes = noteRows();
     var last = notes[0];
     return {
       meta: '메모 ' + notes.length + '개',
       body: last
-        ? '마지막 기록 ' + stamp(last.at) + ' · ' + last.text.slice(0, 60) + (last.text.length > 60 ? '…' : '')
+        ? '마지막 기록 ' + stamp(last.at) + ' · ' + last.title.slice(0, 60) + (last.title.length > 60 ? '…' : '')
         : '아직 메모가 없어요. 떠오르는 걸 바로 적어두는 자리입니다.'
     };
   }
@@ -433,9 +782,9 @@
       pin.classList.toggle('is-active', pin.getAttribute('data-pin') === activePin);
     });
     var info = pinCopy(activePin);
-    document.getElementById('pinTag').textContent = PIN_INFO[activePin].tag;
-    document.getElementById('pinMeta').textContent = info.meta;
-    document.getElementById('pinBody').textContent = info.body;
+    text('pinTag', PIN_INFO[activePin].tag);
+    text('pinMeta', info.meta);
+    text('pinBody', info.body);
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.pin'), function (pin) {
@@ -448,21 +797,34 @@
   document.getElementById('pinGo').addEventListener('click', function () { goTo(activePin); });
 
   /* ── boot ────────────────────────────────── */
-  function startApp() {
-    document.getElementById('todayLabel').textContent = todayText();
-    document.getElementById('officeDate').textContent = '오늘의 스튜디오 · ' + todayText();
-    document.getElementById('ddayNum').textContent = ddayLabel();
-    document.getElementById('tripDday').textContent = ddayLabel();
-    applyChecklist('project');
-    applyChecklist('trip');
-    renderIdeas();
-    renderNotes();
+  function renderAll() {
+    renderChecklists();
+    renderIdeas(true);
+    renderNotes(true);
     renderPins();
   }
 
-  startApp();
+  function paintChrome() {
+    text('todayLabel', todayText());
+    text('officeDate', '오늘의 스튜디오 · ' + todayText());
+    text('ddayNum', ddayLabel());
+    text('tripDday', ddayLabel());
+  }
+
+  function startApp() {
+    paintChrome();
+    paintAuthor();
+    renderAll();
+    refresh(false);
+    startPolling();
+  }
+
+  paintChrome();
+  paintAuthor();
+  renderAll();
 
   if (html.classList.contains('is-unlocked')) {
     paintDots();
+    startApp();
   }
 })();

@@ -56,6 +56,11 @@
       <span class="topbar__name">연구일구</span>
     </div>
     <div class="topbar__right">
+      <div class="author" id="authorToggle" role="group" aria-label="작성자 선택">
+        <span class="author__cap">쓰는 사람</span>
+        <button type="button" class="author__btn is-active" data-author="DK" aria-pressed="true">DK</button>
+        <button type="button" class="author__btn" data-author="JE" aria-pressed="false">JE</button>
+      </div>
       <span class="topbar__date" id="todayLabel">—</span>
       <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -362,9 +367,9 @@
         <div>
           <p class="eyebrow">메모 보드</p>
           <h2 class="page-title">둘이 남기는 짧은 기록</h2>
-          <p class="page-sub">떠오를 때 바로 적어두는 자리</p>
+          <p class="page-sub">떠오를 때 바로 적어두는 자리 · 둘 다 같은 보드를 봐요</p>
         </div>
-        <span class="pill pill--soft pill--wrap">로컬 저장 모드 · 추후 실시간 DB 연동 가능</span>
+        <span class="sync" id="syncBadge"><span class="sync__dot"></span><span class="sync__label">실시간 공유 중 · DK × JE</span></span>
       </div>
 
       <article class="card">

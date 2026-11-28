@@ -4,6 +4,20 @@
    ═══════════════════════════════════════════ */
 (function () {
   'use strict';
+(function () {
+  function show(err) {
+    var d = document.getElementById('bootError');
+    if (!d) {
+      d = document.createElement('pre');
+      d.id = 'bootError';
+      d.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#fff;color:#b00;font:11px/1.4 monospace;padding:10px;white-space:pre-wrap;max-width:100vw';
+      document.body.appendChild(d);
+    }
+    d.textContent += (err && (err.stack || err.message || err)) + '\n';
+  }
+  window.addEventListener('error', function (e) { show(e.error || (e.message + ' @' + e.filename + ':' + e.lineno)); });
+})();
+
 
   var PASSCODE = '0919';
 

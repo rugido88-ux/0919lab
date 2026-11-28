@@ -1115,7 +1115,7 @@
     feature: {
       label: '🛠️ 기능 요청',
       ph: '예) 오피스 맵에 BGM 버튼 추가해 줘',
-      empty: '아직 기능 요청이 없어요. 불편한 점이나 아이디어를 적어주세요.'
+      empty: '아직 기능 요청이 없어요. 피클에게 시킬 일을 적어보세요.'
     }
   };
   var activeMemoCat = (function () {
@@ -1386,7 +1386,7 @@
     var st = roam[who] = {
       el: el,
       bubble: el.querySelector('[data-role="bubble"]'),
-      x: spot.x, y: spot.y, step: 0,
+      x: spot.x, y: spot.y, step: 0, paused: false,
       timer: null, sayTimer: null, sayUntil: 0, line: 0
     };
     el.style.left = st.x + '%';
@@ -1400,7 +1400,7 @@
   function walkStep(who) {
     var st = roam[who];
     var cfg = ROAM[who];
-    if (!st || !st.el) return;
+    if (!st || !st.el || st.paused) return;
     var spot = FLOOR[cfg.route[st.step % cfg.route.length]];
     st.step += 1;
     if (!spot) return;
@@ -1418,11 +1418,212 @@
     window.clearTimeout(st.timer);
     st.timer = window.setTimeout(function () {
       st.el.classList.remove('is-walking');
+      if (st.paused) return;
       var w = cfg.wait;
       var pause = Math.round(w[0] + Math.random() * (w[1] - w[0]));
       st.timer = window.setTimeout(function () { walkStep(who); }, pause);
     }, dur + 140);
   }
+
+  /* ── ask popover: tap a character to hand a job to Pickle ── */
+  var askPop = document.getElementById('askPop');
+  var askForm = document.getElementById('askForm');
+  var askInput = document.getElementById('askInput');
+  var mapEl = document.getElementById('map');
+  var askWho = null;
+
+  function charaNode(who) {
+    return (roam[who] && roam[who].el) || document.querySelector('.chara[data-chara="' + who + '"]');
+  }
+
+  function scheduleWalk(who, delay) {
+    var st = roam[who];
+    if (!st || reduceMotion) return;
+    window.clearTimeout(st.timer);
+    st.timer = window.setTimeout(function () { walkStep(who); }, delay);
+  }
+
+  function placeAsk() {
+    if (!askPop || askPop.hidden || !askWho || !mapEl) return;
+    var el = charaNode(askWho);
+    if (!el) return;
+    var mr = mapEl.getBoundingClientRect();
+    var er = el.getBoundingClientRect();
+    var pw = askPop.offsetWidth;
+    var ph = askPop.offsetHeight;
+    var cx = er.left + er.width / 2 - mr.left;
+    var x = Math.min(Math.max(cx - pw / 2, 8), Math.max(8, mr.width - pw - 8));
+    var top = er.top - mr.top - 10 - ph;
+    var below = top < 8;
+    var y = below ? (er.bottom - mr.top + 10) : top;
+    if (y + ph > mr.height - 8) y = Math.max(8, mr.height - ph - 8);
+    askPop.style.left = Math.round(x) + 'px';
+    askPop.style.top = Math.round(y) + 'px';
+    askPop.classList.toggle('askpop--below', below);
+    askPop.style.setProperty('--tail-x', Math.round(cx - x) + 'px');
+  }
+
+  function openAsk(who) {
+    if (askWho && askWho !== who) {
+      var prev = roam[askWho];
+      if (prev) {
+        prev.paused = false;
+        scheduleWalk(askWho, 900);
+      }
+    }
+    askWho = who;
+    askPop.hidden = false;
+    askInput.value = '';
+    if (mapEl) mapEl.classList.add('is-asking');
+    var st = roam[who];
+    if (st) st.paused = true;
+    placeAsk();
+    try { askInput.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function closeAsk(resume) {
+    if (!askPop || askPop.hidden) return;
+    askPop.hidden = true;
+    if (mapEl) mapEl.classList.remove('is-asking');
+    var who = askWho;
+    askWho = null;
+    var st = who ? roam[who] : null;
+    if (st) {
+      st.paused = false;
+      if (resume !== false) {
+        var hold = st.holdUntil && st.holdUntil > Date.now() ? st.holdUntil - Date.now() : 900;
+        scheduleWalk(who, hold);
+      }
+    }
+  }
+
+  /* ── tap the floor: place the active author's character there ── */
+  function rippleAt(x, y) {
+    if (!mapEl) return;
+    var dot = document.createElement('span');
+    dot.className = 'map__ripple';
+    dot.style.left = x + '%';
+    dot.style.top = y + '%';
+    mapEl.appendChild(dot);
+    window.setTimeout(function () {
+      if (dot.parentNode) dot.parentNode.removeChild(dot);
+    }, 1400);
+  }
+
+  function moveCharaTo(who, tx, ty) {
+    var st = roam[who];
+    if (!st || !st.el) return;
+    var cfg = ROAM[who] || { speed: 90 };
+    var dx = tx - st.x;
+    var dy = ty - st.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    window.clearTimeout(st.timer);
+    st.paused = false;
+    st.holdUntil = 0;
+    st.x = tx;
+    st.y = ty;
+    if (reduceMotion) {
+      st.el.style.left = tx + '%';
+      st.el.style.top = ty + '%';
+      return;
+    }
+    var dur = Math.max(420, Math.round(dist * cfg.speed));
+    st.el.style.transitionDuration = dur + 'ms';
+    st.el.classList.toggle('is-left', dx < -0.3);
+    st.el.classList.add('is-walking');
+    st.el.style.left = tx + '%';
+    st.el.style.top = ty + '%';
+    st.timer = window.setTimeout(function () {
+      st.el.classList.remove('is-walking');
+      st.holdUntil = Date.now() + 20000;
+      st.timer = window.setTimeout(function () { walkStep(who); }, 20000);
+    }, dur + 140);
+  }
+
+  if (mapEl) {
+    mapEl.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.closest && (t.closest('.pin') || t.closest('.chara') || t.closest('.askpop'))) return;
+      if (!askPop.hidden) { closeAsk(); return; }
+      var r = mapEl.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var px = (e.clientX - r.left) / r.width * 100;
+      var py = (e.clientY - r.top) / r.height * 100;
+      var tx = Math.round(Math.min(88, Math.max(12, px)) * 10) / 10;
+      var ty = Math.round(Math.min(88, Math.max(22, py)) * 10) / 10;
+      rippleAt(tx, ty);
+      moveCharaTo(currentAuthor, tx, ty);
+    });
+  }
+
+  function sendAsk(title) {
+    var temp = {
+      id: 'tmp-' + Date.now(), room: 'memo', kind: 'memo', category: 'feature',
+      title: title, done: false, author: currentAuthor, at: Date.now()
+    };
+    state.items.unshift(temp);
+    renderNotes(true);
+    renderPins();
+    state.pending += 1;
+    api('', {
+      method: 'POST',
+      body: { room: 'memo', kind: 'memo', category: 'feature', title: title, done: false, author: currentAuthor }
+    }).then(function (rows) {
+      var i = findIndexById(temp.id);
+      if (i >= 0 && rows && rows[0]) state.items[i] = norm(rows[0]);
+      renderNotes(true);
+      renderPins();
+    }).catch(function () {
+      var i = findIndexById(temp.id);
+      if (i >= 0) state.items.splice(i, 1);
+      renderNotes(true);
+      renderPins();
+      toast('전달하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+    });
+  }
+
+  askForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = askInput.value.trim();
+    if (!v) { askInput.focus(); toast('하고 싶은 일을 한 줄로 적어주세요'); return; }
+    var el = askWho ? charaNode(askWho) : null;
+    sendAsk(v);
+    if (el) {
+      var pt = centerOf(el) || { x: window.innerWidth / 2, y: window.innerHeight * 0.6 };
+      confetti.burst(pt.x, pt.y);
+    }
+    toast('피클에게 전달할게요! 🫡');
+    closeAsk();
+  });
+
+  document.getElementById('askClose').addEventListener('click', function () { closeAsk(); });
+
+  document.getElementById('askCopy').addEventListener('click', function () {
+    var v = askInput.value.trim();
+    if (!v) { askInput.focus(); toast('복사할 내용을 먼저 적어주세요'); return; }
+    var done = function () { toast('복사했어요 — 붙여넣기 해보세요'); };
+    var fallback = function () {
+      try { askInput.select(); document.execCommand('copy'); done(); }
+      catch (err) { toast('복사가 안 됐어요 — 직접 선택해 주세요'); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(done, fallback);
+    } else { fallback(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && askPop && !askPop.hidden) closeAsk();
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!askPop || askPop.hidden) return;
+    if (askPop.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('.chara')) return;
+    closeAsk();
+  });
 
   Array.prototype.forEach.call(document.querySelectorAll('.chara'), function (el) {
     el.addEventListener('click', function () {
@@ -1432,18 +1633,22 @@
       el.classList.add('is-hop');
       window.setTimeout(function () { el.classList.remove('is-hop'); }, 820);
 
+      if (!askPop.hidden && askWho === who) { closeAsk(); return; }
+
       var st = roam[who];
-      if (!st || reduceMotion) return;
-      var lines = ['오사카 ' + ddayLabel() + ' ✈️'].concat(CHARA_LINES[who] || []);
-      var line = lines[st.line % lines.length];
-      st.line += 1;
-      st.sayUntil = Date.now() + 3800;
-      setBubble(who, line, true);
-      window.clearTimeout(st.sayTimer);
-      st.sayTimer = window.setTimeout(function () {
-        st.sayUntil = 0;
-        setBubble(who, moodValue(who), true);
-      }, 3800);
+      if (st && !reduceMotion) {
+        var lines = ['오사카 ' + ddayLabel() + ' ✈️'].concat(CHARA_LINES[who] || []);
+        var line = lines[st.line % lines.length];
+        st.line += 1;
+        st.sayUntil = Date.now() + 3800;
+        setBubble(who, line, true);
+        window.clearTimeout(st.sayTimer);
+        st.sayTimer = window.setTimeout(function () {
+          st.sayUntil = 0;
+          setBubble(who, moodValue(who), true);
+        }, 3800);
+      }
+      openAsk(who);
     });
   });
 

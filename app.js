@@ -1326,25 +1326,27 @@
   var FLOOR = {
     desk:    { x: 34.5, y: 42.5 },  // 프로젝트실 · 책상 앞
     project: { x: 46.5, y: 33 },
-    hub:     { x: 47,   y: 49 },
-    triprug: { x: 54,   y: 44 },    // 여행실 · 회의 테이블 옆
-    trip:    { x: 61,   y: 53 },
-    trip2:   { x: 78,   y: 53 },
-    lounge:  { x: 40.5, y: 53 },    // 데이트 라운지 앞
-    board:   { x: 27,   y: 51 },
+    hub:     { x: 47.8, y: 46 },    // DK가 머무는 중간 통로
+    triprug: { x: 52.5, y: 44 },    // 여행실 · 회의 테이블 왼쪽
+    trip:    { x: 62,   y: 53 },
+    trip2:   { x: 77.5, y: 53 },
+    lounge:  { x: 40,   y: 53 },    // 데이트 라운지 앞
+    board:   { x: 26.5, y: 50 },
+    hub2:    { x: 44.5, y: 57 },    // JE가 머무는 중간 통로
     sofa:    { x: 52.5, y: 61 },    // 메모 보드 · 소파 앞
     sofa2:   { x: 53.5, y: 70 },
-    door:    { x: 47,   y: 84 }
+    door:    { x: 48,   y: 84 },
+    door2:   { x: 42,   y: 80 }
   };
 
   var ROAM = {
     DK: {
-      start: 'hub', delay: 600, speed: 92, wait: [1800, 3200],
-      route: ['project', 'hub', 'trip', 'trip2', 'trip', 'hub', 'door', 'hub', 'desk']
+      start: 'hub', delay: 600, speed: 92, wait: [1900, 3300],
+      route: ['project', 'hub', 'triprug', 'trip', 'trip2', 'trip', 'hub', 'door', 'hub', 'desk']
     },
     JE: {
       start: 'sofa', delay: 1700, speed: 88, wait: [2200, 3800],
-      route: ['sofa2', 'hub', 'triprug', 'hub', 'lounge', 'board', 'lounge', 'hub', 'door', 'sofa']
+      route: ['hub2', 'lounge', 'board', 'lounge', 'hub2', 'door2', 'hub2', 'sofa2', 'sofa']
     }
   };
 

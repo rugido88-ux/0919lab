@@ -1455,8 +1455,8 @@
     var pic = document.createElement('picture');
     pic.className = 'rig__part rig__part--' + part;
     pic.setAttribute('data-part', part);
-    var pv = m.pivots[RIG_PIVOT[part]];
-    pic.style.transformOrigin = (pv[0] * 100).toFixed(2) + '% ' + (pv[1] * 100).toFixed(2) + '%';
+    var pv = RIG_PIVOT[part] ? m.pivots[RIG_PIVOT[part]] : null;
+    if (pv) pic.style.transformOrigin = (pv[0] * 100).toFixed(2) + '% ' + (pv[1] * 100).toFixed(2) + '%';
     var src = document.createElement('source');
     src.type = 'image/webp';
     src.srcset = m.rig + '/' + part + '.webp';

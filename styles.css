@@ -484,6 +484,40 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   margin-bottom: 14px;
 }
 .mapcard__title { font-size: 14.5px; font-weight: 650; letter-spacing: -0.02em; }
+.roombar { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.roombar__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.roombar__chip.is-active { border-color: #DCE6F1; background: var(--accent-soft); color: var(--accent); }
+.roombar__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .85; }
+.roombar__add {
+  border: 1px dashed var(--line);
+  background: transparent;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.roombar__add:hover { color: var(--ink-2); border-color: #D9D4C8; }
+.pin[hidden] { display: none; }
 .mapcard__sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
 
 .map {
@@ -531,9 +565,8 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   -webkit-tap-highlight-color: transparent;
   z-index: 400; /* replaced every frame by the depth sorter (feet y% × 10) */
 }
-.chara--dk { width: 5.6%; }
-.chara--je { width: 7%; }
-.chara--pickle { width: 14.2%; }
+.map__chars { --chara-scale: 1; }
+.chara { width: calc(var(--chara-w, 6%) * var(--chara-scale, 1)); }
 .chara--pickle .chara__img { transform-origin: 50% 100%; }
 .chara__body {
   position: relative;
@@ -620,8 +653,8 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 }
 .chara--dk .chara__bubble { border-color: rgba(216, 210, 198, .95); }
 .chara--je .chara__bubble { border-color: rgba(232, 214, 206, .95); }
-.chara:hover .chara__bubble,
-.chara:focus-visible .chara__bubble { opacity: 1; }
+.map__bubbles .chara__bubble { opacity: 0; }
+.map__bubbles .chara__bubble.is-open { opacity: 1; }
 .chara:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
 
 .chara.is-walking .chara__body { animation: chara-bob .58s ease-in-out infinite alternate; }
@@ -629,6 +662,77 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 .chara.is-left .chara__img { transform: scaleX(-1); }
 .chara.is-hop .chara__body { animation: chara-hop .78s cubic-bezier(.3, .9, .35, 1) 1; }
 .chara.is-hop .chara__shadow { animation: chara-shadow .78s ease-in-out 1; }
+
+/* ── articulated rig: 6 stacked parts, pivots set inline from MEMBERS ──
+   each part shares one canvas, so the layers register exactly and only
+   rotate about their own joint. */
+.rig {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--rig-w, 1) / var(--rig-h, 1);
+  transform-origin: 50% 100%;
+  transition: transform .22s ease;
+}
+.chara.is-left .rig { transform: scaleX(-1); }
+.rig__frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.rig__part {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  will-change: transform;
+}
+.rig__part img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+/* the rig owns its own bounce, so the old CSS bob must not double up */
+.chara--rig.is-walking .chara__body { animation: none; }
+.chara--rig .chara__body { filter: drop-shadow(0 1px 0 rgba(80, 62, 40, .10)); }
+
+/* ── name pill: the calm default instead of a permanent speech bubble ── */
+.chara__pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 1px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 220, 208, .95);
+  background: rgba(255, 255, 255, .95);
+  box-shadow: 0 4px 10px -7px rgba(60, 50, 34, .55);
+  font-size: clamp(7.5px, .9vw + 2.2px, 9.5px);
+  font-weight: 750;
+  letter-spacing: .02em;
+  line-height: 1.3;
+  color: #3A362F;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+.chara__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+.chara--je .chara__dot { background: var(--warm); }
+.chara__mood { font-size: 1.05em; line-height: 1; }
+.chara__mood:empty { display: none; }
 
 @keyframes chara-bob {
   from { transform: translateY(0) rotate(-.6deg); }
@@ -652,9 +756,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   100% { transform: translate(-50%, -2px) scale(.94); }
 }
 @media (max-width: 560px) {
-  .chara--dk { width: 6.7%; }
-  .chara--je { width: 8.4%; }
-  .chara--pickle { width: 16%; }
+  .map__chars { --chara-scale: 1.2; }
   .chara__bubble { font-size: clamp(9px, 2vw, 10.5px); padding: 3px 7px; }
 }
 

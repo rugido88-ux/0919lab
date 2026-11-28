@@ -545,12 +545,119 @@
     if (!document.hidden && state.pending === 0) refresh(true);
   });
 
+  /* ════════════════════════════════════════
+     ROOMS & MEMBERS — the whole world in two lists
+     Add a room or a person here; nothing else in the DOM,
+     the roaming loop or the events needs to be duplicated.
+     ════════════════════════════════════════ */
+
+  /* 호실(hall) 단위. 지금은 1호실 하나, 다음 호실은 확장 대기. */
+  var ROOMS = [
+    {
+      id: 'studio', name: '0919 스튜디오', hall: '1호실', hint: '4 rooms',
+      ready: true, pins: ['project', 'trip', 'date', 'memo']
+    },
+    { id: 'annex', name: '2호실', hall: '', hint: '준비 중', ready: false, pins: [] }
+  ];
+  var activeRoom = ROOMS[0];
+
+  var FLOOR = {
+    desk:    { x: 34.5, y: 42.5 },  // 프로젝트실 · 책상 앞
+    project: { x: 46.5, y: 33 },
+    hub:     { x: 47.8, y: 46 },    // DK가 머무는 중간 통로
+    triprug: { x: 52.5, y: 44 },    // 여행실 · 회의 테이블 왼쪽
+    trip:    { x: 62,   y: 53 },
+    trip2:   { x: 77.5, y: 53 },
+    lounge:  { x: 40,   y: 53 },    // 데이트 라운지 앞
+    board:   { x: 26.5, y: 50 },
+    hub2:    { x: 44.5, y: 57 },    // JE가 머무는 중간 통로
+    sofa:    { x: 52.5, y: 61 },    // 메모 보드 · 소파 앞
+    sofa2:   { x: 53.5, y: 70 },
+    door:    { x: 48,   y: 84 },
+    door2:   { x: 42,   y: 80 }
+  };
+
+  /* kind: 'person' → 6-part rig + moods + author chip
+     kind: 'assistant' → one flat sprite, opens the Pickle ask popover
+     width is % of the map width; every rig part shares canvas [w,h] so the
+     six layers register pixel-perfectly when stacked. */
+  var MEMBERS = [
+    {
+      id: 'DK', kind: 'person', tone: 'dk', width: 5.6,
+      rig: 'assets/parts/dk', canvas: [104, 300],
+      pivots: {
+        head: [0.5141, 0.4106], arm_l: [0.3521, 0.4407], arm_r: [0.6995, 0.4407],
+        leg_l: [0.3474, 0.7358], leg_r: [0.7019, 0.7358]
+      },
+      seed: '열일 중 💻',
+      start: 'hub', delay: 600, speed: 92, wait: [1900, 3300],
+      route: ['project', 'hub', 'triprug', 'trip', 'trip2', 'trip', 'hub', 'door', 'hub', 'desk'],
+      lines: ['호섭이 화이팅!', '0919 최고 💛', '목업 오면 알려줘 📦']
+    },
+    {
+      id: 'JE', kind: 'person', tone: 'je', width: 7,
+      rig: 'assets/parts/je', canvas: [130, 300],
+      pivots: {
+        head: [0.5, 0.3950], arm_l: [0.424, 0.4410], arm_r: [0.808, 0.4410],
+        leg_l: [0.486, 0.6641], leg_r: [0.754, 0.6641]
+      },
+      seed: '여행 설렘 ✈️',
+      start: 'sofa', delay: 1700, speed: 88, wait: [2200, 3800],
+      route: ['hub2', 'lounge', 'board', 'lounge', 'hub2', 'door2', 'hub2', 'sofa2', 'sofa'],
+      lines: ['0919 최고 💛', '스티커 시안 한번 봐줘 🎨', '커피 한 잔 하자 ☕']
+    },
+    {
+      id: 'PICKLE', kind: 'assistant', tone: 'pickle', width: 14.2, name: '콜리',
+      img: 'assets/char-pickle.png', canvas: [315, 260], start: 'pickle'
+    }
+  ];
+
+  var PEOPLE = MEMBERS.filter(function (m) { return m.kind === 'person'; });
+  FLOOR.pickle = { x: 38, y: 55 };
+
   /* ── author (DK / JE) ────────────────────── */
-  var AUTHORS = ['DK', 'JE'];
+  var AUTHORS = PEOPLE.map(function (m) { return m.id; });
   var currentAuthor = (function () {
     var saved = load(KEY.author, null);
-    return AUTHORS.indexOf(saved) >= 0 ? saved : 'DK';
+    return AUTHORS.indexOf(saved) >= 0 ? saved : AUTHORS[0];
   })();
+
+  function buildMemberChrome() {
+    var toggle = document.getElementById('authorToggle');
+    if (toggle) {
+      Array.prototype.forEach.call(toggle.querySelectorAll('.author__btn'), function (b) { b.remove(); });
+      PEOPLE.forEach(function (m) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'author__btn';
+        btn.setAttribute('data-author', m.id);
+        btn.textContent = m.id;
+        btn.addEventListener('click', function () { setAuthor(m.id); });
+        toggle.appendChild(btn);
+      });
+    }
+    var pair = document.querySelector('.moodpair');
+    if (pair) {
+      pair.textContent = '';
+      PEOPLE.forEach(function (m) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moodperson';
+        btn.setAttribute('data-mood-author', m.id);
+        var who = document.createElement('span');
+        who.className = 'who who--' + m.tone;
+        who.textContent = m.id;
+        var val = document.createElement('span');
+        val.className = 'moodperson__val';
+        val.innerHTML = '<span class="moodperson__emoji">·</span><span class="moodperson__label">—</span>';
+        btn.appendChild(who); btn.appendChild(val);
+        btn.addEventListener('click', function () { setAuthor(m.id); });
+        pair.appendChild(btn);
+      });
+    }
+    var x = document.querySelector('.moodcard__x');
+    if (x) x.textContent = '· ' + AUTHORS.join(' × ');
+  }
 
   function paintAuthor() {
     Array.prototype.forEach.call(document.querySelectorAll('#authorToggle .author__btn'), function (btn) {
@@ -568,9 +675,8 @@
     paintAuthor();
   }
 
-  Array.prototype.forEach.call(document.querySelectorAll('#authorToggle .author__btn'), function (btn) {
-    btn.addEventListener('click', function () { setAuthor(btn.getAttribute('data-author')); });
-  });
+  buildMemberChrome();
+  paintAuthor();
 
   /* ════════════════════════════════════════
      TODAY'S MOOD — DK × JE
@@ -582,7 +688,8 @@
     '열일 중 💻', '보고 싶음 💛', '배고픔 🍜', '여행 설렘 ✈️', '산책 중 🌿', '휴식 중 ☕',
     '누워있는중 🛌', '배부름 🐷', '운동중 🏃🏻'
   ];
-  var MOOD_SEED = { DK: '열일 중 💻', JE: '여행 설렘 ✈️' };
+  var MOOD_SEED = {};
+  PEOPLE.forEach(function (m) { MOOD_SEED[m.id] = m.seed; });
   var moodSeeded = {};
   var moodBusy = {};   // author → first seed write in flight
   var moodWish = {};   // author → value picked while that write was in flight
@@ -769,12 +876,6 @@
       box.appendChild(chip);
     });
   }
-
-  Array.prototype.forEach.call(document.querySelectorAll('[data-mood-author]'), function (btn) {
-    btn.addEventListener('click', function () {
-      setAuthor(btn.getAttribute('data-mood-author'));
-    });
-  });
 
   /* ── checklists ──────────────────────────── */
   var CHECK_ROOMS = {
@@ -1315,48 +1416,234 @@
   document.getElementById('pinGo').addEventListener('click', function () { goTo(activePin); });
 
   /* ════════════════════════════════════════
-     OFFICE MAP — roaming characters (DK · JE)
-     Walk the floor between the 4 rooms with their live mood in a bubble
+     OFFICE MAP — rooms, members, articulated rigs
+     Everything here is driven by ROOMS / FLOOR / MEMBERS above: a new
+     person or hall is a config entry, never a copy of this code.
      ════════════════════════════════════════ */
-
-  var FLOOR = {
-    desk:    { x: 34.5, y: 42.5 },  // 프로젝트실 · 책상 앞
-    project: { x: 46.5, y: 33 },
-    hub:     { x: 47.8, y: 46 },    // DK가 머무는 중간 통로
-    triprug: { x: 52.5, y: 44 },    // 여행실 · 회의 테이블 왼쪽
-    trip:    { x: 62,   y: 53 },
-    trip2:   { x: 77.5, y: 53 },
-    lounge:  { x: 40,   y: 53 },    // 데이트 라운지 앞
-    board:   { x: 26.5, y: 50 },
-    hub2:    { x: 44.5, y: 57 },    // JE가 머무는 중간 통로
-    sofa:    { x: 52.5, y: 61 },    // 메모 보드 · 소파 앞
-    sofa2:   { x: 53.5, y: 70 },
-    door:    { x: 48,   y: 84 },
-    door2:   { x: 42,   y: 80 }
-  };
-
-  var ROAM = {
-    DK: {
-      start: 'hub', delay: 600, speed: 92, wait: [1900, 3300],
-      route: ['project', 'hub', 'triprug', 'trip', 'trip2', 'trip', 'hub', 'door', 'hub', 'desk']
-    },
-    JE: {
-      start: 'sofa', delay: 1700, speed: 88, wait: [2200, 3800],
-      route: ['hub2', 'lounge', 'board', 'lounge', 'hub2', 'door2', 'hub2', 'sofa2', 'sofa']
-    }
-  };
-
-  var CHARA_LINES = {
-    DK: ['호섭이 화이팅!', '0919 최고 💛', '목업 오면 알려줘 📦'],
-    JE: ['0919 최고 💛', '스티커 시안 한번 봐줘 🎨', '커피 한 잔 하자 ☕']
-  };
 
   var roam = {};
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var mapEl = document.getElementById('map');
+  var askPop = document.getElementById('askPop');
+  var askForm = document.getElementById('askForm');
+  var askInput = document.getElementById('askInput');
+  var askWho = null;
 
+  /* six layers, back to front: the far arm/leg tuck behind the body,
+     the near ones in front, the head always on top of the collar */
+  var RIG_ORDER = ['arm-l', 'leg-l', 'torso', 'leg-r', 'head', 'arm-r'];
+  var RIG_PIVOT = { 'arm-l': 'arm_l', 'arm-r': 'arm_r', 'leg-l': 'leg_l', 'leg-r': 'leg_r', head: 'head' };
+  var STRIDE = 1.04;      // body-heights of travel per full gait cycle
+  var LEG_SWING = 22, ARM_SWING = 18, HEAD_TILT = 2.5;
+
+  /* ── build the six-part rig ─────────────── */
+  function buildPart(m, part) {
+    var pic = document.createElement('picture');
+    pic.className = 'rig__part rig__part--' + part;
+    pic.setAttribute('data-part', part);
+    var pv = m.pivots[RIG_PIVOT[part]];
+    pic.style.transformOrigin = (pv[0] * 100).toFixed(2) + '% ' + (pv[1] * 100).toFixed(2) + '%';
+    var src = document.createElement('source');
+    src.type = 'image/webp';
+    src.srcset = m.rig + '/' + part + '.webp';
+    var img = document.createElement('img');
+    img.src = m.rig + '/' + part + '.png';
+    img.alt = '';
+    img.width = m.canvas[0];
+    img.height = m.canvas[1];
+    img.decoding = 'async';
+    img.draggable = false;
+    pic.appendChild(src);
+    pic.appendChild(img);
+    return pic;
+  }
+
+  function buildRig(m) {
+    var rig = document.createElement('span');
+    rig.className = 'rig';
+    rig.setAttribute('aria-hidden', 'true');
+    rig.style.setProperty('--rig-w', m.canvas[0]);
+    rig.style.setProperty('--rig-h', m.canvas[1]);
+    var frame = document.createElement('span');
+    frame.className = 'rig__frame';
+    RIG_ORDER.forEach(function (part) { frame.appendChild(buildPart(m, part)); });
+    rig.appendChild(frame);
+    return rig;
+  }
+
+  /* ── build one character button from a member entry ── */
+  function buildCharaEl(m) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'chara chara--' + m.tone + (m.kind === 'person' ? ' chara--rig' : ' chara--solo');
+    el.setAttribute('data-chara', m.id);
+    el.setAttribute('data-kind', m.kind);
+    el.style.setProperty('--chara-w', m.width + '%');
+    el.setAttribute('aria-label', m.kind === 'person'
+      ? m.id + ' 캐릭터 — 인사 걸기'
+      : (m.name || m.id) + ' — 피클 비서에게 무엇이든 부탁하기');
+
+    var spot = FLOOR[m.start] || FLOOR.hub;
+    el.style.left = spot.x + '%';
+    el.style.top = spot.y + '%';
+
+    if (m.kind === 'person') {
+      var pill = document.createElement('span');
+      pill.className = 'chara__pill';
+      pill.setAttribute('aria-hidden', 'true');
+      pill.innerHTML = '<span class="chara__dot"></span><span class="chara__name"></span><span class="chara__mood"></span>';
+      pill.querySelector('.chara__name').textContent = m.id;
+
+      var bubble = document.createElement('span');
+      bubble.className = 'chara__bubble';
+      bubble.setAttribute('data-role', 'bubble');
+      bubble.setAttribute('aria-hidden', 'true');
+      bubble.textContent = m.seed;
+
+      var body = document.createElement('span');
+      body.className = 'chara__body';
+      body.appendChild(buildRig(m));
+
+      var shadow = document.createElement('span');
+      shadow.className = 'chara__shadow';
+      shadow.setAttribute('aria-hidden', 'true');
+
+      el.appendChild(pill);
+      el.appendChild(bubble);
+      el.appendChild(body);
+      el.appendChild(shadow);
+    } else {
+      var tag = document.createElement('span');
+      tag.className = 'pickle__tag';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.textContent = m.name || m.id;
+
+      var pbody = document.createElement('span');
+      pbody.className = 'chara__body';
+      var pimg = document.createElement('img');
+      pimg.className = 'chara__img';
+      pimg.src = m.img;
+      pimg.alt = '';
+      pimg.width = m.canvas[0];
+      pimg.height = m.canvas[1];
+      pimg.decoding = 'async';
+      pbody.appendChild(pimg);
+
+      var pshadow = document.createElement('span');
+      pshadow.className = 'chara__shadow';
+      pshadow.setAttribute('aria-hidden', 'true');
+
+      el.appendChild(tag);
+      el.appendChild(pbody);
+      el.appendChild(pshadow);
+    }
+    bindChara(el, m);
+    return el;
+  }
+
+  function bindChara(el, m) {
+    el.addEventListener('click', function () {
+      el.classList.remove('is-hop');
+      void el.offsetWidth;
+      el.classList.add('is-hop');
+      window.setTimeout(function () { el.classList.remove('is-hop'); }, 820);
+
+      /* the assistant: hand it a job */
+      if (m.kind !== 'person') {
+        if (!askPop.hidden && askWho === m.id) { closeAsk(); return; }
+        if (!askPop.hidden) closeAsk(false);
+        var pt = centerOf(el) || { x: window.innerWidth / 2, y: window.innerHeight * 0.62 };
+        confetti.burst(pt.x, pt.y);
+        toast('콜리가 도와드릴게요 🫧');
+        openAsk(m.id);
+        return;
+      }
+
+      /* people: a hop, a wave and a playful line — never the task popover */
+      if (!askPop.hidden) closeAsk(false);
+      var st = roam[m.id];
+      if (!st) return;
+      var lines = ['오사카 ' + ddayLabel() + ' ✈️'].concat(m.lines || []);
+      var line = lines[st.line % lines.length];
+      st.line += 1;
+      st.sayUntil = Date.now() + 3800;
+      setBubble(m.id, line, true);
+      peekBubble(m.id, 4200);
+      st.waveUntil = nowMs() + 1700;
+      window.clearTimeout(st.sayTimer);
+      st.sayTimer = window.setTimeout(function () {
+        st.sayUntil = 0;
+        setBubble(m.id, moodValue(m.id), true);
+      }, 3800);
+    });
+
+    el.addEventListener('mouseenter', function () { var st = roam[m.id]; if (st) st.hover = true; });
+    el.addEventListener('mouseleave', function () { var st = roam[m.id]; if (st) st.hover = false; });
+    el.addEventListener('focus', function () { var st = roam[m.id]; if (st) st.hover = true; });
+    el.addEventListener('blur', function () { var st = roam[m.id]; if (st) st.hover = false; });
+  }
+
+  function nowMs() {
+    return (window.performance && performance.now) ? performance.now() : Date.now();
+  }
+
+  function buildMapCharacters() {
+    var host = document.getElementById('mapChars');
+    if (!host) return;
+    host.textContent = '';
+    MEMBERS.forEach(function (m) { host.appendChild(buildCharaEl(m)); });
+    applyRoom();
+  }
+
+  /* ── room bar: hall chip + a quiet hint that the world can grow ── */
+  function applyRoom() {
+    Array.prototype.forEach.call(document.querySelectorAll('.pin[data-pin]'), function (pin) {
+      pin.hidden = activeRoom.pins.indexOf(pin.getAttribute('data-pin')) < 0;
+    });
+    var card = document.querySelector('.mapcard');
+    if (card) card.setAttribute('data-room', activeRoom.id);
+  }
+
+  function buildRoomBar() {
+    var host = document.getElementById('roomBar');
+    if (!host) return;
+    host.textContent = '';
+    ROOMS.filter(function (r) { return r.ready; }).forEach(function (room) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'roombar__chip' + (room.id === activeRoom.id ? ' is-active' : '');
+      chip.setAttribute('data-room', room.id);
+      chip.setAttribute('aria-pressed', room.id === activeRoom.id ? 'true' : 'false');
+      chip.title = room.name + ' · ' + room.hint;
+      var dot = document.createElement('span');
+      dot.className = 'roombar__dot';
+      chip.appendChild(dot);
+      chip.appendChild(document.createTextNode(room.name + (room.hall ? ' · ' + room.hall : '')));
+      chip.addEventListener('click', function () {
+        if (room.id === activeRoom.id) { toast(room.name + ' · ' + room.hint); return; }
+        activeRoom = room;
+        buildRoomBar();
+        applyRoom();
+      });
+      host.appendChild(chip);
+    });
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'roombar__add';
+    add.textContent = '+ 방 확장';
+    add.title = '새 호실은 준비 중이에요';
+    add.addEventListener('click', function () {
+      var next = ROOMS.filter(function (r) { return !r.ready; })[0];
+      toast((next ? next.name + '은' : '새 호실은') + ' 아직 준비 중이에요 🌱');
+    });
+    host.appendChild(add);
+  }
+
+  /* ── mood bubbles on the map ───────────── */
   function setBubble(who, value, pop) {
     var st = roam[who];
-    if (!st || !st.bubble || st.bubble.textContent === value) return;
+    if (!st || !st.bubble) return;
+    if (st.bubble.textContent === value) return;
     st.bubble.textContent = value;
     if (pop) {
       st.bubble.classList.remove('is-pop');
@@ -1365,35 +1652,64 @@
     }
   }
 
+  function peekBubble(who, ms) {
+    var st = roam[who];
+    if (!st) return;
+    st.openUntil = nowMs() + (ms || 6000);
+  }
+
   function renderCharaMoods() {
-    AUTHORS.forEach(function (author) {
-      var st = roam[author];
+    PEOPLE.forEach(function (m) {
+      var st = roam[m.id];
       if (!st || !st.el) return;
+      var value = moodValue(m.id);
+      var bits = moodSplit(value);
+      if (st.pillMood && st.pillMood.textContent !== (bits.emoji || '')) {
+        st.pillMood.textContent = bits.emoji || '';
+      }
       if (st.sayUntil && Date.now() < st.sayUntil) return;
-      setBubble(author, moodValue(author), true);
+      if (st.lastMood === value) return;
+      var first = st.lastMood === undefined;
+      st.lastMood = value;
+      setBubble(m.id, value, !first);
+      if (!first) peekBubble(m.id, 6000);   /* a fresh mood announces itself, then folds away */
     });
   }
 
-  function startChara(who) {
-    var el = document.querySelector('.chara[data-chara="' + who + '"]');
-    var cfg = ROAM[who];
-    if (!el || !cfg) return;
-    var spot = FLOOR[cfg.start] || FLOOR.hub;
-    var st = roam[who] = {
-      el: el,
+  function startChara(m) {
+    var el = document.querySelector('.chara[data-chara="' + m.id + '"]');
+    if (!el) return null;
+    var spot = FLOOR[m.start] || FLOOR.hub;
+    var parts = {};
+    Array.prototype.forEach.call(el.querySelectorAll('[data-part]'), function (p) {
+      parts[p.getAttribute('data-part')] = p;
+    });
+    var st = roam[m.id] = {
+      m: m, el: el,
       bubble: el.querySelector('[data-role="bubble"]'),
+      pill: el.querySelector('.chara__pill'),
+      pillMood: el.querySelector('.chara__mood'),
+      rig: el.querySelector('.rig'),
+      frame: el.querySelector('.rig__frame'),
+      parts: parts,
       x: spot.x, y: spot.y, step: 0, paused: false,
-      timer: null, sayTimer: null, sayUntil: 0, line: 0
+      timer: null, sayTimer: null, sayUntil: 0, line: 0,
+      phase: 0, amp: 0, lastRect: null, waveUntil: 0, openUntil: 0,
+      hover: false, isOpen: false, lastMood: undefined, seed: Math.random() * 6.28,
+      z: 0
     };
     el.style.left = st.x + '%';
     el.style.top = st.y + '%';
     el.classList.remove('is-walking');
     var layer = document.getElementById('mapBubbles');
     if (layer && st.bubble && st.bubble.parentNode !== layer) layer.appendChild(st.bubble);
-    positionBubble(who, 0);
-    setBubble(who, moodValue(who), false);
-    if (reduceMotion) return;
-    st.timer = window.setTimeout(function () { walkStep(who); }, cfg.delay);
+    positionBubble(m.id, 0);
+    if (m.kind !== 'person') return st;
+    setBubble(m.id, moodValue(m.id), false);
+    renderCharaMoods();
+    if (reduceMotion) return st;
+    st.timer = window.setTimeout(function () { walkStep(m.id); }, m.delay || 800);
+    return st;
   }
 
   function bubbleHeightPct(who) {
@@ -1404,26 +1720,34 @@
     return (st.el.offsetHeight / mr.height) * 100;
   }
 
+  function pillHeightPct(who) {
+    var st = roam[who];
+    if (!st || !st.pill || !mapEl) return 0;
+    var mr = mapEl.getBoundingClientRect();
+    if (!mr.height) return 0;
+    return (st.pill.offsetHeight / mr.height) * 100;
+  }
+
   function positionBubble(who, dur) {
     var st = roam[who];
     if (!st || !st.bubble) return;
     if (dur !== undefined) st.bubble.style.transitionDuration = dur + 'ms';
     st.bubble.style.left = st.x + '%';
-    st.bubble.style.top = (st.y - bubbleHeightPct(who)) + '%';
+    st.bubble.style.top = (st.y - bubbleHeightPct(who) - pillHeightPct(who)) + '%';
   }
 
   function walkStep(who) {
     var st = roam[who];
-    var cfg = ROAM[who];
-    if (!st || !st.el || st.paused) return;
-    var spot = FLOOR[cfg.route[st.step % cfg.route.length]];
+    if (!st || !st.el || st.paused || st.m.kind !== 'person') return;
+    var m = st.m;
+    var spot = FLOOR[m.route[st.step % m.route.length]];
     st.step += 1;
     if (!spot) return;
     var tx = +(spot.x + (Math.random() - 0.5) * 2.2).toFixed(2);
     var ty = +(spot.y + (Math.random() - 0.5) * 1.4).toFixed(2);
     var dx = tx - st.x;
     var dy = ty - st.y;
-    var dur = Math.max(850, Math.round(Math.sqrt(dx * dx + dy * dy) * cfg.speed));
+    var dur = Math.max(850, Math.round(Math.sqrt(dx * dx + dy * dy) * m.speed));
     st.x = tx; st.y = ty;
     st.el.style.transitionDuration = dur + 'ms';
     st.el.classList.toggle('is-left', dx < -0.3);
@@ -1435,25 +1759,77 @@
     st.timer = window.setTimeout(function () {
       st.el.classList.remove('is-walking');
       if (st.paused) return;
-      var w = cfg.wait;
+      var w = m.wait;
       var pause = Math.round(w[0] + Math.random() * (w[1] - w[0]));
       st.timer = window.setTimeout(function () { walkStep(who); }, pause);
     }, dur + 140);
   }
 
-  /* ── ask popover: tap Pickle (the fixed assistant) to hand it a job ── */
-  var askPop = document.getElementById('askPop');
-  var askForm = document.getElementById('askForm');
-  var askInput = document.getElementById('askInput');
-  var mapEl = document.getElementById('map');
-  var askWho = null;
+  /* ── the rig: joint angles every frame, from how far the feet travelled ── */
+  function setAngle(st, name, deg) {
+    var el = st.parts[name];
+    if (!el) return;
+    var q = Math.round(deg * 20) / 20;
+    if (el.__deg === q) return;
+    el.__deg = q;
+    el.style.transform = 'rotate(' + q + 'deg)';
+  }
 
-  /* ── 2.5D depth sorter ─────────────────────────────────────────
+  function poseRig(st, r, now) {
+    var dx = st.lastRect ? r.left - st.lastRect.left : 0;
+    var dy = st.lastRect ? r.top - st.lastRect.top : 0;
+    st.lastRect = { left: r.left, top: r.top };
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var h = r.height || 150;
+
+    var moving = dist > 0.4;
+    st.amp += ((moving ? 1 : 0) - st.amp) * (moving ? 0.26 : 0.13);
+    if (st.amp < 0.004) st.amp = 0;
+    if (st.amp > 0.996) st.amp = 1;
+    st.phase += (dist / (h * STRIDE)) * Math.PI * 2;
+    if (st.phase > 6283) st.phase %= Math.PI * 2;   /* keep sin() precise on long walks */
+
+    var a = st.amp, s = Math.sin(st.phase), c = Math.cos(st.phase);
+    var idle = 1 - a;
+    var t = now / 1000 + st.seed;
+    var breath = Math.sin(t * 1.15) * idle;
+
+    var legL = LEG_SWING * a * s + 0.6 * breath;
+    var legR = -LEG_SWING * a * s - 0.6 * breath;
+    var armL = -ARM_SWING * a * s - 1.3 * breath;
+    var armR = ARM_SWING * a * s + 1.3 * breath;
+    var headT = HEAD_TILT * a * Math.sin(st.phase * 2) + 1.1 * breath;
+
+    /* greeting wave: the near arm swings up beside the head and waggles */
+    var wave = st.waveUntil > now
+      ? Math.sin(Math.PI * Math.min(1, Math.max(0, (st.waveUntil - now) / 1700)))
+      : 0;
+    if (wave > 0.002) {
+      var waggle = Math.sin(t * 15) * 11;
+      armR = armR * (1 - wave) + (-104 + waggle) * wave;
+      headT = headT * (1 - wave) - 3 * wave;
+      legL *= (1 - wave);
+      legR *= (1 - wave);
+    }
+
+    setAngle(st, 'leg-l', legL);
+    setAngle(st, 'leg-r', legR);
+    setAngle(st, 'arm-l', armL);
+    setAngle(st, 'arm-r', armR);
+    setAngle(st, 'head', headT);
+
+    if (st.frame) {
+      var bounce = -3 * a * Math.abs(s) + 0.8 * idle * Math.sin(t * 1.9);
+      var roll = 0.7 * a * c;
+      st.frame.style.transform = 'translate3d(0,' + bounce.toFixed(2) + 'px,0) rotate(' + roll.toFixed(2) + 'deg)';
+    }
+  }
+
+  /* ── 2.5D depth sorter + rig tick (one rAF, ~35 fps) ─────────────
      Every furniture cutout sits at z = its floor-contact y% × 10.
      Each frame the characters take the z of their own feet, so walking
      up (behind a desk, sofa, table, front wall) puts them under it and
      walking down puts them back in front. */
-  var pickleEl = document.querySelector('.chara--pickle');
   var depthStamp = 0;
 
   function depthTick(ts) {
@@ -1463,19 +1839,22 @@
     if (!mapEl) return;
     var mr = mapEl.getBoundingClientRect();
     if (!mr.height) return;
-    Object.keys(roam).forEach(function (w) {
-      var st = roam[w];
-      if (!st || !st.el) return;
+    var left = Object.keys(roam);
+    for (var i = 0; i < left.length; i++) {
+      var st = roam[left[i]];
+      if (!st || !st.el) continue;
       var r = st.el.getBoundingClientRect();
       var z = Math.round((r.bottom - mr.top) / mr.height * 1000);
       if (st.z !== z) { st.z = z; st.el.style.zIndex = z; }
-    });
-    if (pickleEl) {
-      var pr = pickleEl.getBoundingClientRect();
-      var pz = Math.round((pr.bottom - mr.top) / mr.height * 1000);
-      if (pickleEl.style.zIndex !== String(pz)) pickleEl.style.zIndex = pz;
+      if (st.rig && !reduceMotion) poseRig(st, r, ts);
+      if (st.bubble) {
+        var open = st.hover || (st.openUntil > ts);
+        if (open !== st.isOpen) { st.isOpen = open; st.bubble.classList.toggle('is-open', open); }
+      }
     }
   }
+  buildMapCharacters();
+  buildRoomBar();
   window.requestAnimationFrame(depthTick);
 
   function charaNode(who) {
@@ -1559,7 +1938,8 @@
   function moveCharaTo(who, tx, ty) {
     var st = roam[who];
     if (!st || !st.el) return;
-    var cfg = ROAM[who] || { speed: 90 };
+    if (st.m && st.m.kind !== 'person') return;
+    var cfg = (st.m && st.m.speed) ? st.m : { speed: 90 };
     var dx = tx - st.x;
     var dy = ty - st.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
@@ -1676,43 +2056,6 @@
     closeAsk();
   });
 
-  Array.prototype.forEach.call(document.querySelectorAll('.chara'), function (el) {
-    el.addEventListener('click', function () {
-      var who = el.getAttribute('data-chara');
-      el.classList.remove('is-hop');
-      void el.offsetWidth;
-      el.classList.add('is-hop');
-      window.setTimeout(function () { el.classList.remove('is-hop'); }, 820);
-
-      /* Pickle — the fixed assistant: hand it a job */
-      if (who === 'PICKLE') {
-        if (!askPop.hidden && askWho === who) { closeAsk(); return; }
-        if (!askPop.hidden) closeAsk(false);
-        var pt = centerOf(el) || { x: window.innerWidth / 2, y: window.innerHeight * 0.62 };
-        confetti.burst(pt.x, pt.y);
-        toast('콜리가 도와드릴게요 🫧');
-        openAsk(who);
-        return;
-      }
-
-      /* DK · JE — just a hop and a playful line, no task popover */
-      if (!askPop.hidden) closeAsk(false);
-      var st = roam[who];
-      if (st && !reduceMotion) {
-        var lines = ['오사카 ' + ddayLabel() + ' ✈️'].concat(CHARA_LINES[who] || []);
-        var line = lines[st.line % lines.length];
-        st.line += 1;
-        st.sayUntil = Date.now() + 3800;
-        setBubble(who, line, true);
-        window.clearTimeout(st.sayTimer);
-        st.sayTimer = window.setTimeout(function () {
-          st.sayUntil = 0;
-          setBubble(who, moodValue(who), true);
-        }, 3800);
-      }
-    });
-  });
-
   /* ── boot ────────────────────────────────── */
   function renderAll(soft) {
     renderChecklists();
@@ -1735,8 +2078,7 @@
     renderAll();
     refresh(false);
     startPolling();
-    startChara('DK');
-    startChara('JE');
+    MEMBERS.forEach(function (m) { startChara(m); });
   }
 
   setupFaces();

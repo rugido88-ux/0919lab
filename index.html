@@ -8,7 +8,7 @@
 <title>연구일구 · 0919 Creative Lab</title>
 <meta name="description" content="연구하고 일구다 · 0919 Creative Lab">
 <link rel="icon" href="assets/logo-919-mark.png">
-<link rel="stylesheet" href="styles.css?v=20261128c">
+<link rel="stylesheet" href="styles.css?v=20261128d">
 <script>
   try { if (sessionStorage.getItem('co.unlocked') === '1') document.documentElement.classList.add('is-unlocked'); } catch (e) {}
 </script>
@@ -18,7 +18,7 @@
 <!-- ─────────────── LOCK SCREEN ─────────────── -->
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-label="잠금 화면">
   <div class="lock__card" id="lockCard">
-    <img class="lock__logo" src="assets/logo-919-mark.png" alt="919 Creative Lab 로고" width="76" height="76">
+    <div class="lock__logo face-slot" data-face="lock"></div>
     <h1 class="lock__title">연구일구</h1>
     <p class="lock__sub">연구하고 일구다 · 0919 Creative Lab</p>
 
@@ -52,7 +52,7 @@
 
   <header class="topbar">
     <div class="topbar__brand">
-      <img class="topbar__mark" src="assets/logo-919-mark.png" alt="" width="26" height="26">
+      <div class="topbar__mark face-slot" data-face="top"></div>
       <span class="topbar__name">연구일구</span>
     </div>
     <div class="topbar__right">
@@ -97,6 +97,33 @@
           <span class="dday__date">2026.12.18</span>
         </div>
       </div>
+
+      <article class="moodcard" aria-labelledby="moodTitle">
+        <div class="moodcard__head">
+          <div>
+            <h3 class="moodcard__title" id="moodTitle">오늘의 기분 <span class="moodcard__x">· DK × JE</span></h3>
+            <p class="moodcard__sub"><b id="moodWho">DK</b> 기분을 칩으로 골라요</p>
+          </div>
+          <span class="pill pill--soft">오늘</span>
+        </div>
+        <div class="moodpair">
+          <button type="button" class="moodperson is-active" data-mood-author="DK" aria-pressed="true">
+            <span class="who who--dk">DK</span>
+            <span class="moodperson__val">
+              <span class="moodperson__emoji">💻</span>
+              <span class="moodperson__label">열일 중</span>
+            </span>
+          </button>
+          <button type="button" class="moodperson" data-mood-author="JE" aria-pressed="false">
+            <span class="who who--je">JE</span>
+            <span class="moodperson__val">
+              <span class="moodperson__emoji">✈️</span>
+              <span class="moodperson__label">여행 설렘</span>
+            </span>
+          </button>
+        </div>
+        <div class="moodchips" id="moodChips" role="group" aria-label="기분 선택"></div>
+      </article>
 
       <div class="mapcard">
         <div class="mapcard__head">
@@ -395,6 +422,6 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261128c"></script>
+<script src="app.js?v=20261128d"></script>
 </body>
 </html>

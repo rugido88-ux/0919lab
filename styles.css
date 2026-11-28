@@ -960,6 +960,188 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 }
 .note__del:hover { color: #B4553F; background: #F6EFEC; }
 
+/* ─────────── 919 FACE (interactive) ─────────── */
+
+.face-slot { display: block; overflow: visible; }
+.face-slot > svg { display: block; width: 100%; height: 100%; }
+
+.face {
+  color: var(--ink);
+  cursor: pointer;
+  transform-origin: 50% 62%;
+  -webkit-tap-highlight-color: transparent;
+  transition: filter .2s ease;
+}
+.face:hover { filter: brightness(.82); }
+.face:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+.face.is-pop { animation: facePop .66s cubic-bezier(.2, 1.35, .4, 1) both; }
+@keyframes facePop {
+  0%   { transform: scale(1) rotate(0deg); }
+  26%  { transform: scale(1.17) rotate(-3.5deg); }
+  50%  { transform: scale(.93) rotate(2.5deg); }
+  72%  { transform: scale(1.05) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.face__pupils { transition: transform .18s cubic-bezier(.25, .8, .3, 1); }
+.face__ring--l, .face__pupils .p1, .face__tail--l, .face__wink { transition: opacity .16s ease; }
+.face__wink,
+.face__hearts,
+.face__sparkle { opacity: 0; transition: opacity .16s ease; }
+.face--wink .face__wink,
+.face--heart .face__hearts,
+.face--sparkle .face__sparkle { opacity: 1; }
+
+.face--wink .face__ring--l,
+.face--wink .face__pupils .p1,
+.face--wink .face__tail--l { opacity: 0; }
+.face--heart .face__pupils { opacity: 0; }
+
+.face__glint { opacity: 0; transition: opacity .16s ease; }
+.face--sparkle .face__glint { opacity: 1; }
+
+.face--sparkle .face__sparkle .s1 { animation: twinkle 1.7s ease-in-out infinite; }
+.face--sparkle .face__sparkle .s2 { animation: twinkle 2.1s ease-in-out .2s infinite; }
+.face--sparkle .face__sparkle .s3 { animation: twinkle 1.5s ease-in-out .45s infinite; }
+@keyframes twinkle {
+  0%, 100% { opacity: .18; }
+  45%      { opacity: 1; }
+}
+
+/* ─────────── TODAY'S MOOD ─────────── */
+
+.moodcard {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  padding: 16px 18px 15px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-s);
+}
+.moodcard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.moodcard__title { font-size: 14.5px; font-weight: 650; letter-spacing: -0.02em; }
+.moodcard__x { color: var(--muted); font-weight: 600; }
+.moodcard__sub { margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.moodcard__sub b { color: var(--ink-2); font-weight: 700; }
+
+.moodpair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.moodperson {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: #FBFAF7;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.moodperson:hover { background: #F7F5F0; }
+.moodperson.is-active {
+  background: #FFFDF9;
+  border-color: #DED3C3;
+  box-shadow: 0 6px 16px -12px rgba(80, 62, 38, .55);
+}
+.moodperson.is-active .moodperson__label { color: var(--ink); }
+.moodperson__val {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.moodperson__emoji { font-size: 15px; line-height: 1; flex: 0 0 auto; }
+.moodperson__label {
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.moodperson.is-bumped { animation: moodBump .46s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes moodBump {
+  0%   { transform: scale(1); }
+  38%  { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+.moodchips {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.moodchips::-webkit-scrollbar { display: none; }
+.moodchip {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.moodchip:hover { background: #F6F3ED; }
+.moodchip:active { transform: scale(.96); }
+.moodchip.is-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #F7F7F5;
+}
+
+/* ─────────── CELEBRATION ─────────── */
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+  pointer-events: none;
+}
+
+.reaction {
+  position: fixed;
+  left: 50%;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  z-index: 79;
+  max-width: calc(100vw - 40px);
+  padding: 10px 17px;
+  border: 1px solid #EBDFD0;
+  border-radius: 999px;
+  background: #FFFDF9;
+  color: var(--ink);
+  font-size: 12.8px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-align: center;
+  box-shadow: 0 18px 36px -20px rgba(90, 70, 44, .6);
+  opacity: 0;
+  transform: translate(-50%, 12px) scale(.94);
+  pointer-events: none;
+  transition: opacity .2s ease, transform .3s cubic-bezier(.2, 1.4, .4, 1);
+}
+.reaction.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
 /* ─────────── FOOTER ─────────── */
 
 .foot {
@@ -1017,6 +1199,13 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   .notes { grid-template-columns: repeat(3, 1fr); }
 }
 
+@media (min-width: 720px) {
+  .moodcard { padding: 18px 22px 16px; }
+  .moodperson { padding: 11px 14px; }
+  .moodperson__val { font-size: 13px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  .face--sparkle .face__sparkle path { animation: none !important; opacity: 1; }
 }

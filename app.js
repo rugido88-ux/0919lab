@@ -170,6 +170,251 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
+  /* ═══════════════════════════════════════════
+     INTERACTIVE 919 FACE
+     eyes follow the pointer, a tap cycles
+     normal → wink → heart → sparkle
+     ═══════════════════════════════════════════ */
+
+  var FACE_MARKUP =
+    '<svg class="face" viewBox="0 0 100 100" role="button" tabindex="0" aria-label="919 표정 — 누르면 표정이 바뀌어요">' +
+      '<title>919 · 눌러서 표정 바꾸기</title>' +
+      '<g class="face__ink" fill="none" stroke="currentColor" stroke-width="6.3" stroke-linecap="round">' +
+        '<circle class="face__ring face__ring--l" cx="30" cy="36" r="15.2"/>' +
+        '<path class="face__tail face__tail--l" d="M24 49.2C22.7 56.4 21.4 62.4 20.2 67.6"/>' +
+        '<circle class="face__ring face__ring--r" cx="70" cy="36" r="15.2"/>' +
+        '<path class="face__tail face__tail--r" d="M76 49.2C77.3 56.4 78.6 62.4 79.8 67.6"/>' +
+        '<path class="face__one" d="M45.6 27.2 51.4 22.8 51.4 67.4"/>' +
+        '<path class="face__smile" d="M35.6 77.4C41.4 84.6 58.6 84.6 64.4 77.4"/>' +
+      '</g>' +
+      '<g class="face__pupils" fill="currentColor">' +
+        '<circle class="p1" cx="30" cy="37.4" r="4.9"/>' +
+        '<circle class="p2" cx="70" cy="37.4" r="4.9"/>' +
+        '<g class="face__glint" fill="#FFFFFF">' +
+          '<circle cx="28.5" cy="35.5" r="1.6"/>' +
+          '<circle cx="68.5" cy="35.5" r="1.6"/>' +
+        '</g>' +
+      '</g>' +
+      '<g class="face__wink" fill="none" stroke="currentColor" stroke-width="5.6" stroke-linecap="round">' +
+        '<path d="M21.8 39.6C25.9 33.4 34.1 33.4 38.2 39.6"/>' +
+      '</g>' +
+      '<g class="face__hearts" fill="#B96B54">' +
+        '<path transform="translate(30 35.6) scale(.78)" d="M0 6.2C-6 1.8 -8.6 -2 -8.6 -5.6C-8.6 -8.8 -6.3 -10.4 -3.8 -10.4C-1.7 -10.4 -0.2 -9 -0.1 -7.3C0 -9 1.5 -10.4 3.8 -10.4C6.3 -10.4 8.6 -8.8 8.6 -5.6C8.6 -2 6 1.8 0 6.2Z"/>' +
+        '<path transform="translate(70 35.6) scale(.78)" d="M0 6.2C-6 1.8 -8.6 -2 -8.6 -5.6C-8.6 -8.8 -6.3 -10.4 -3.8 -10.4C-1.7 -10.4 -0.2 -9 -0.1 -7.3C0 -9 1.5 -10.4 3.8 -10.4C6.3 -10.4 8.6 -8.8 8.6 -5.6C8.6 -2 6 1.8 0 6.2Z"/>' +
+      '</g>' +
+      '<g class="face__sparkle" fill="#B08058">' +
+        '<path class="s1" transform="translate(10.5 18.5) scale(.62)" d="M0 -6.4C.9 -1.6 1.6 -.9 6.4 0C1.6 .9 .9 1.6 0 6.4C-.9 1.6 -1.6 .9 -6.4 0C-1.6 -.9 -.9 -1.6 0 -6.4Z"/>' +
+        '<path class="s2" transform="translate(89 22) scale(.82)" d="M0 -6.4C.9 -1.6 1.6 -.9 6.4 0C1.6 .9 .9 1.6 0 6.4C-.9 1.6 -1.6 .9 -6.4 0C-1.6 -.9 -.9 -1.6 0 -6.4Z"/>' +
+        '<path class="s3" transform="translate(50 7.5) scale(.5)" d="M0 -6.4C.9 -1.6 1.6 -.9 6.4 0C1.6 .9 .9 1.6 0 6.4C-.9 1.6 -1.6 .9 -6.4 0C-1.6 -.9 -.9 -1.6 0 -6.4Z"/>' +
+      '</g>' +
+    '</svg>';
+
+  var EXPRESSIONS = ['normal', 'wink', 'heart', 'sparkle'];
+  var expression = 0;
+  var faces = [];
+
+  function paintFace(pop) {
+    var name = EXPRESSIONS[expression];
+    faces.forEach(function (svg) {
+      svg.classList.toggle('face--wink', name === 'wink');
+      svg.classList.toggle('face--heart', name === 'heart');
+      svg.classList.toggle('face--sparkle', name === 'sparkle');
+      if (pop) {
+        svg.classList.remove('is-pop');
+        void svg.getBoundingClientRect();
+        svg.classList.add('is-pop');
+      }
+    });
+  }
+
+  function nextExpression() {
+    expression = (expression + 1) % EXPRESSIONS.length;
+    paintFace(true);
+  }
+
+  function setupFaces() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-face]'), function (slot) {
+      slot.innerHTML = FACE_MARKUP;
+    });
+    faces = Array.prototype.slice.call(document.querySelectorAll('.face'));
+    faces.forEach(function (svg) {
+      svg.addEventListener('click', nextExpression);
+      svg.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          nextExpression();
+        }
+      });
+    });
+  }
+
+  var pointer = null;
+  var eyeRaf = null;
+
+  function moveEyes(px, py) {
+    faces.forEach(function (svg) {
+      var r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      var dx = (px - (r.left + r.width / 2)) / Math.max(window.innerWidth * 0.45, 220);
+      var dy = (py - (r.top + r.height / 2)) / Math.max(window.innerHeight * 0.45, 220);
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 1) { dx /= d; dy /= d; }
+      var group = svg.querySelector('.face__pupils');
+      if (group) group.style.transform = 'translate(' + (dx * 3.6).toFixed(2) + 'px, ' + (dy * 3.2).toFixed(2) + 'px)';
+    });
+  }
+
+  function onPointer(e) {
+    var t = e.touches && e.touches[0] ? e.touches[0] : e;
+    if (typeof t.clientX !== 'number') return;
+    pointer = { x: t.clientX, y: t.clientY };
+    if (eyeRaf) return;
+    eyeRaf = window.requestAnimationFrame(function () {
+      eyeRaf = null;
+      if (pointer) moveEyes(pointer.x, pointer.y);
+    });
+  }
+
+  if (window.PointerEvent) window.addEventListener('pointermove', onPointer, { passive: true });
+  else window.addEventListener('mousemove', onPointer, { passive: true });
+  window.addEventListener('touchmove', onPointer, { passive: true });
+  window.addEventListener('touchend', function () {
+    pointer = null;
+    window.setTimeout(function () {
+      faces.forEach(function (svg) {
+        var group = svg.querySelector('.face__pupils');
+        if (group) group.style.transform = '';
+      });
+    }, 500);
+  }, { passive: true });
+
+  /* ═══════════════════════════════════════════
+     CELEBRATION — confetti + reaction toast
+     ═══════════════════════════════════════════ */
+
+  var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var REACTIONS = [
+    '오늘도 하나 일궜다! ✨',
+    '오사카에 한 발 더! ✈️',
+    '좋은 기록이에요 💡',
+    '연구일구 레벨업! 🛠️',
+    '둘이 같이 쌓는 중 💛',
+    '이건 기억해 둘 만하다 🌿'
+  ];
+  var reactionIndex = 0;
+
+  var confetti = (function () {
+    var canvas = null, ctx = null, parts = [], raf = null;
+    var COLORS = ['#E28E6E', '#E7B76C', '#9DB9A4', '#93B4D6', '#D3A0A6'];
+
+    function size() {
+      if (!canvas || !ctx) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = window.innerWidth, h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function ensure() {
+      if (canvas) return;
+      canvas = document.createElement('canvas');
+      canvas.className = 'confetti';
+      canvas.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(canvas);
+      ctx = canvas.getContext('2d');
+      size();
+      window.addEventListener('resize', size);
+    }
+
+    function step() {
+      var w = window.innerWidth, h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var p = parts[i];
+        p.vy += p.gy;
+        p.vx *= 0.988;
+        p.vy *= 0.994;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        p.life -= p.decay;
+        if (p.life <= 0 || p.y > h + 28) { parts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5));
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.round) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        ctx.restore();
+      }
+      if (parts.length) raf = window.requestAnimationFrame(step);
+      else { raf = null; ctx.clearRect(0, 0, w, h); }
+    }
+
+    function burst(x, y) {
+      if (reducedMotion) return;
+      ensure();
+      var n = 26 + Math.floor(Math.random() * 12);
+      for (var i = 0; i < n; i++) {
+        var angle = (-Math.PI / 2) + (Math.random() - 0.5) * 2.5;
+        var speed = 2.2 + Math.random() * 4.6;
+        parts.push({
+          x: x, y: y,
+          vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 1.3,
+          vy: Math.sin(angle) * speed,
+          gy: 0.13 + Math.random() * 0.07,
+          w: 4 + Math.random() * 5,
+          h: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.36,
+          color: COLORS[(Math.random() * COLORS.length) | 0],
+          life: 1,
+          decay: 0.009 + Math.random() * 0.011,
+          round: Math.random() > 0.62
+        });
+      }
+      if (!raf) raf = window.requestAnimationFrame(step);
+    }
+
+    return { burst: burst };
+  })();
+
+  function centerOf(el) {
+    if (!el) return null;
+    var r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function cheer(el) {
+    var pt = centerOf(el) || { x: window.innerWidth / 2, y: window.innerHeight * 0.62 };
+    confetti.burst(pt.x, pt.y);
+    var box = document.getElementById('reaction');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'reaction';
+      box.className = 'reaction';
+      box.setAttribute('role', 'status');
+      box.setAttribute('aria-live', 'polite');
+      document.body.appendChild(box);
+    }
+    box.textContent = REACTIONS[reactionIndex % REACTIONS.length];
+    reactionIndex += 1;
+    box.classList.add('is-on');
+    window.clearTimeout(cheer._t);
+    cheer._t = window.setTimeout(function () { box.classList.remove('is-on'); }, 2400);
+  }
+
   /* ── tabs ────────────────────────────────── */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
 
@@ -264,6 +509,7 @@
         setOnline(true);
         save(KEY.cache, state.items);
         renderAll(true);
+        seedMoods();
       })
       .catch(function () {
         setOnline(false);
@@ -311,13 +557,217 @@
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    renderMoods();
+  }
+
+  function setAuthor(name) {
+    if (AUTHORS.indexOf(name) < 0) return;
+    currentAuthor = name;
+    save(KEY.author, currentAuthor);
+    paintAuthor();
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('#authorToggle .author__btn'), function (btn) {
+    btn.addEventListener('click', function () { setAuthor(btn.getAttribute('data-author')); });
+  });
+
+  /* ════════════════════════════════════════
+     TODAY'S MOOD — DK × JE
+     stored as lab_items rows:
+     room='status' · kind='mood' · category='DK'|'JE' · title=<mood>
+     ════════════════════════════════════════ */
+
+  var MOODS = ['열일 중 💻', '보고 싶음 💛', '배고픔 🍜', '여행 설렘 ✈️', '산책 중 🌿', '휴식 중 ☕'];
+  var MOOD_SEED = { DK: '열일 중 💻', JE: '여행 설렘 ✈️' };
+  var moodSeeded = {};
+  var moodBusy = {};   // author → first seed write in flight
+  var moodWish = {};   // author → value picked while that write was in flight
+
+  function moodRow(author) {
+    var found = null;
+    for (var i = 0; i < state.items.length; i++) {
+      var r = state.items[i];
+      if (r.room === 'status' && r.kind === 'mood' && r.category === author) {
+        if (!found || (r.at || 0) > (found.at || 0)) found = r;
+      }
+    }
+    return found;
+  }
+
+  function moodValue(author) {
+    if (moodWish[author]) return moodWish[author];
+    var row = moodRow(author);
+    return row ? row.title : MOOD_SEED[author];
+  }
+
+  function moodSplit(value) {
+    var s = String(value || '');
+    var m = s.match(/^(.*\S)\s+(\S+)$/);
+    return m ? { label: m[1], emoji: m[2] } : { label: s, emoji: '' };
+  }
+
+  function renderMoods() {
+    AUTHORS.forEach(function (author) {
+      var btn = document.querySelector('[data-mood-author="' + author + '"]');
+      if (!btn) return;
+      var bits = moodSplit(moodValue(author));
+      var emoji = btn.querySelector('.moodperson__emoji');
+      var label = btn.querySelector('.moodperson__label');
+      if (emoji) emoji.textContent = bits.emoji;
+      if (label) label.textContent = bits.label;
+      var on = author === currentAuthor;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var who = document.getElementById('moodWho');
+    if (who) who.textContent = currentAuthor;
+    var mine = moodValue(currentAuthor);
+    Array.prototype.forEach.call(document.querySelectorAll('#moodChips .moodchip'), function (chip) {
+      chip.classList.toggle('is-on', chip.getAttribute('data-mood') === mine);
+    });
+  }
+
+  function bumpMood(author) {
+    var el = document.querySelector('[data-mood-author="' + author + '"]');
+    if (!el) return;
+    el.classList.remove('is-bumped');
+    void el.offsetWidth;
+    el.classList.add('is-bumped');
+  }
+
+  function setMood(author, value) {
+    if (AUTHORS.indexOf(author) < 0 || !value) return;
+    if (moodValue(author) === value) { renderMoods(); return; }
+    bumpMood(author);
+
+    if (moodBusy[author]) {
+      moodWish[author] = value;
+      renderMoods();
+      return;
+    }
+
+    var row = moodRow(author);
+    if (row && String(row.id).indexOf('tmp-') === 0) {
+      moodWish[author] = value;
+      renderMoods();
+      return;
+    }
+
+    var prev = row ? row.title : null;
+    var temp = null;
+
+    if (row) row.title = value;
+    else {
+      temp = {
+        id: 'tmp-' + Date.now(), room: 'status', kind: 'mood', category: author,
+        title: value, done: false, author: author, at: Date.now()
+      };
+      state.items.push(temp);
+    }
+    renderMoods();
+
+    moodBusy[author] = true;
+    state.pending += 1;
+    var request;
+    if (row) {
+      request = api('?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { title: value } })
+        .then(function (rows) {
+          if (rows && rows[0]) {
+            var idx = state.items.indexOf(row);
+            if (idx >= 0) state.items[idx] = norm(rows[0]);
+          }
+        })
+        .catch(function () {
+          row.title = prev;
+          renderMoods();
+          toast('기분을 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+        });
+    } else {
+      request = api('', {
+        method: 'POST',
+        body: { room: 'status', kind: 'mood', category: author, title: value, done: false, author: author }
+      })
+        .then(function (rows) {
+          var idx = temp ? state.items.indexOf(temp) : -1;
+          if (rows && rows[0]) {
+            if (idx >= 0) state.items[idx] = norm(rows[0]);
+            else state.items.push(norm(rows[0]));
+          }
+        })
+        .catch(function () {
+          if (temp) state.items = state.items.filter(function (r) { return r !== temp; });
+          renderMoods();
+          toast('기분을 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+        });
+    }
+
+    request.then(function () {
+      moodBusy[author] = false;
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+      if (moodWish[author]) {
+        var wish = moodWish[author];
+        delete moodWish[author];
+        setMood(author, wish);
+      } else {
+        renderMoods();
+      }
+    });
+  }
+
+  function seedMoods() {
+    if (!state.loaded) return;
+    AUTHORS.forEach(function (author) {
+      if (moodSeeded[author]) return;
+      if (moodRow(author)) { moodSeeded[author] = true; return; }
+      moodSeeded[author] = true;
+      moodBusy[author] = true;
+      var value = MOOD_SEED[author];
+      state.pending += 1;
+      api('', {
+        method: 'POST',
+        body: { room: 'status', kind: 'mood', category: author, title: value, done: false, author: author }
+      })
+        .then(function (rows) {
+          if (rows && rows[0]) state.items.push(norm(rows[0]));
+        })
+        .catch(function () {
+          moodSeeded[author] = false;
+          delete moodWish[author];
+        })
+        .then(function () {
+          moodBusy[author] = false;
+          state.pending -= 1;
+          save(KEY.cache, state.items);
+          if (moodWish[author]) {
+            var wish = moodWish[author];
+            delete moodWish[author];
+            setMood(author, wish);
+          } else {
+            renderMoods();
+          }
+        });
+    });
+  }
+
+  function buildMoodChips() {
+    var box = document.getElementById('moodChips');
+    if (!box) return;
+    box.textContent = '';
+    MOODS.forEach(function (mood) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'moodchip';
+      chip.setAttribute('data-mood', mood);
+      chip.textContent = mood;
+      chip.addEventListener('click', function () { setMood(currentAuthor, mood); });
+      box.appendChild(chip);
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mood-author]'), function (btn) {
     btn.addEventListener('click', function () {
-      currentAuthor = btn.getAttribute('data-author');
-      save(KEY.author, currentAuthor);
-      paintAuthor();
+      setAuthor(btn.getAttribute('data-mood-author'));
     });
   });
 
@@ -396,6 +846,7 @@
     }
     renderChecklists();
     renderPins();
+    if (next) cheer(li.querySelector('.check__box'));
 
     state.pending += 1;
     var request;
@@ -605,6 +1056,7 @@
 
   document.getElementById('dateForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    var form = e.currentTarget;
     var input = document.getElementById('dateTitle');
     var title = input.value.trim();
     if (!title) { input.focus(); return; }
@@ -617,6 +1069,7 @@
     input.value = '';
     renderIdeas(true);
     renderPins();
+    cheer(form.querySelector('.primary-btn'));
     input.focus();
 
     state.pending += 1;
@@ -699,6 +1152,7 @@
 
   document.getElementById('memoForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    var form = e.currentTarget;
     var v = memoText.value.trim();
     if (!v) { memoText.focus(); return; }
     var temp = {
@@ -710,6 +1164,7 @@
     memoCount.textContent = '0 / 500';
     renderNotes(true);
     renderPins();
+    cheer(form.querySelector('.primary-btn'));
     memoText.focus();
 
     state.pending += 1;
@@ -812,6 +1267,7 @@
     renderChecklists();
     renderIdeas(!soft);
     renderNotes(!soft);
+    renderMoods();
     renderPins();
   }
 
@@ -830,6 +1286,8 @@
     startPolling();
   }
 
+  setupFaces();
+  buildMoodChips();
   paintChrome();
   paintAuthor();
   renderAll();

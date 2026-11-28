@@ -255,7 +255,7 @@
   }
 
   function refresh(silent) {
-    if (state.fetching) return Promise.resolve();
+    if (state.fetching || state.pending > 0) return Promise.resolve();
     state.fetching = true;
     return api('?select=*&order=created_at.desc')
       .then(function (rows) {
@@ -539,16 +539,26 @@
     text('statDate', String(all.length));
   }
 
+  function findIndexById(id) {
+    for (var i = 0; i < state.items.length; i++) {
+      if (state.items[i].id === id) return i;
+    }
+    return -1;
+  }
+
   function toggleIdea(idea) {
-    var prev = idea.done;
-    idea.done = !prev;
+    var idx = findIndexById(idea.id);
+    if (idx < 0) return;
+    var row = state.items[idx];
+    var prev = row.done;
+    row.done = !prev;
     renderIdeas(true);
     renderPins();
 
     state.pending += 1;
-    api('?id=eq.' + encodeURIComponent(idea.id), { method: 'PATCH', body: { done: idea.done } })
+    api('?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { done: row.done } })
       .catch(function () {
-        idea.done = prev;
+        row.done = prev;
         renderIdeas(true);
         renderPins();
         toast('완료 표시를 저장하지 못했어요');
@@ -560,17 +570,18 @@
   }
 
   function removeItem(item, label) {
-    var idx = state.items.indexOf(item);
+    var idx = findIndexById(item.id);
     if (idx < 0) return;
+    var removed = state.items[idx];
     state.items.splice(idx, 1);
     renderIdeas(true);
     renderNotes(true);
     renderPins();
 
     state.pending += 1;
-    api('?id=eq.' + encodeURIComponent(item.id), { method: 'DELETE', prefer: 'return=minimal' })
+    api('?id=eq.' + encodeURIComponent(removed.id), { method: 'DELETE', prefer: 'return=minimal' })
       .catch(function () {
-        state.items.splice(idx, 0, item);
+        state.items.splice(Math.min(idx, state.items.length), 0, removed);
         renderIdeas(true);
         renderNotes(true);
         renderPins();
@@ -613,14 +624,14 @@
       method: 'POST',
       body: { room: 'date', kind: 'idea', category: cat, title: title, done: false, author: currentAuthor }
     }).then(function (rows) {
-      var idx = state.items.indexOf(temp);
+      var idx = findIndexById(temp.id);
       if (idx < 0) return;
       if (rows && rows[0]) state.items[idx] = norm(rows[0]);
       else state.items.splice(idx, 1);
       renderIdeas(true);
       renderPins();
     }).catch(function () {
-      var idx = state.items.indexOf(temp);
+      var idx = findIndexById(temp.id);
       if (idx >= 0) state.items.splice(idx, 1);
       renderIdeas(true);
       renderPins();
@@ -706,14 +717,14 @@
       method: 'POST',
       body: { room: 'memo', kind: 'memo', category: '', title: v, done: false, author: currentAuthor }
     }).then(function (rows) {
-      var idx = state.items.indexOf(temp);
+      var idx = findIndexById(temp.id);
       if (idx < 0) return;
       if (rows && rows[0]) state.items[idx] = norm(rows[0]);
       else state.items.splice(idx, 1);
       renderNotes(true);
       renderPins();
     }).catch(function () {
-      var idx = state.items.indexOf(temp);
+      var idx = findIndexById(temp.id);
       if (idx >= 0) state.items.splice(idx, 1);
       renderNotes(true);
       renderPins();

@@ -622,6 +622,12 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   60% { transform: translate(-50%, -3px) scale(1.06); }
   100% { transform: translate(-50%, -2px) scale(.94); }
 }
+@media (max-width: 560px) {
+  .chara--dk { width: 6.7%; }
+  .chara--je { width: 8.4%; }
+  .chara__bubble { font-size: clamp(9px, 2vw, 10.5px); padding: 3px 7px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chara { transition-duration: .01ms !important; }
   .chara.is-walking .chara__body,

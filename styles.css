@@ -972,8 +972,9 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   -webkit-tap-highlight-color: transparent;
   transition: filter .2s ease;
 }
-.face:hover { filter: brightness(.82); }
-.face:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+.face:hover { filter: brightness(.86); }
+.face:focus { outline: none; }
+.face:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 50%; }
 .face.is-pop { animation: facePop .66s cubic-bezier(.2, 1.35, .4, 1) both; }
 @keyframes facePop {
   0%   { transform: scale(1) rotate(0deg); }

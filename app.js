@@ -1851,6 +1851,9 @@
       if (st.z !== z) { st.z = z; st.el.style.zIndex = z; }
       if (st.rig && !reduceMotion) poseRig(st, r, ts);
       if (st.bubble) {
+        /* a walking character can slide past a still cursor: don't leave the
+           bubble stuck open because mouseleave never fired */
+        if (st.hover && !st.el.matches(':hover')) st.hover = false;
         var open = st.hover || (st.openUntil > ts);
         if (open !== st.isOpen) { st.isOpen = open; st.bubble.classList.toggle('is-open', open); }
       }

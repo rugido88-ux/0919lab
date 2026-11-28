@@ -615,6 +615,11 @@
   var PEOPLE = MEMBERS.filter(function (m) { return m.kind === 'person'; });
   FLOOR.pickle = { x: 38, y: 55 };
 
+  /* live per-character state, filled by startChara(); declared here because
+     renderMoods() → renderCharaMoods() runs before the map section is defined */
+  var roam = {};
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   /* ── author (DK / JE) ────────────────────── */
   var AUTHORS = PEOPLE.map(function (m) { return m.id; });
   var currentAuthor = (function () {
@@ -1421,8 +1426,6 @@
      person or hall is a config entry, never a copy of this code.
      ════════════════════════════════════════ */
 
-  var roam = {};
-  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var mapEl = document.getElementById('map');
   var askPop = document.getElementById('askPop');
   var askForm = document.getElementById('askForm');

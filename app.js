@@ -1454,7 +1454,6 @@
      up (behind a desk, sofa, table, front wall) puts them under it and
      walking down puts them back in front. */
   var pickleEl = document.querySelector('.chara--pickle');
-  var PICKLE_Y = 66.4;
   var depthStamp = 0;
 
   function depthTick(ts) {
@@ -1472,7 +1471,8 @@
       if (st.z !== z) { st.z = z; st.el.style.zIndex = z; }
     });
     if (pickleEl) {
-      var pz = Math.round(PICKLE_Y * 10);
+      var pr = pickleEl.getBoundingClientRect();
+      var pz = Math.round((pr.bottom - mr.top) / mr.height * 1000);
       if (pickleEl.style.zIndex !== String(pz)) pickleEl.style.zIndex = pz;
     }
   }

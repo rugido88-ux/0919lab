@@ -1005,7 +1005,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 .face--sparkle .face__sparkle .s2 { animation: twinkle 2.1s ease-in-out .2s infinite; }
 .face--sparkle .face__sparkle .s3 { animation: twinkle 1.5s ease-in-out .45s infinite; }
 @keyframes twinkle {
-  0%, 100% { opacity: .18; }
+  0%, 100% { opacity: .45; }
   45%      { opacity: 1; }
 }
 

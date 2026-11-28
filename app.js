@@ -578,7 +578,10 @@
      room='status' · kind='mood' · category='DK'|'JE' · title=<mood>
      ════════════════════════════════════════ */
 
-  var MOODS = ['열일 중 💻', '보고 싶음 💛', '배고픔 🍜', '여행 설렘 ✈️', '산책 중 🌿', '휴식 중 ☕'];
+  var MOODS = [
+    '열일 중 💻', '보고 싶음 💛', '배고픔 🍜', '여행 설렘 ✈️', '산책 중 🌿', '휴식 중 ☕',
+    '누워있는중 🛌', '배부름 🐷', '운동중 🏃🏻'
+  ];
   var MOOD_SEED = { DK: '열일 중 💻', JE: '여행 설렘 ✈️' };
   var moodSeeded = {};
   var moodBusy = {};   // author → first seed write in flight
@@ -626,6 +629,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#moodChips .moodchip'), function (chip) {
       chip.classList.toggle('is-on', chip.getAttribute('data-mood') === mine);
     });
+    renderCharaMoods();
   }
 
   function bumpMood(author) {
@@ -1102,14 +1106,53 @@
   var memoEmpty = document.getElementById('memoEmpty');
   var lastNoteSig = null;
 
+  var MEMO_CATS = {
+    note: {
+      label: '💬 일상 메모',
+      ph: '예) 목업 도착하면 사진 남기기',
+      empty: '이 카테고리엔 아직 일상 메모가 없어요. 첫 메모를 남겨보세요.'
+    },
+    feature: {
+      label: '🛠️ 기능 요청',
+      ph: '예) 오피스 맵에 BGM 버튼 추가해 줘',
+      empty: '아직 기능 요청이 없어요. 불편한 점이나 아이디어를 적어주세요.'
+    }
+  };
+  var activeMemoCat = (function () {
+    var saved = load('co.memoCat', null);
+    return MEMO_CATS[saved] ? saved : 'note';
+  })();
+
+  function noteCat(row) {
+    return row && String(row.category || '').toLowerCase() === 'feature' ? 'feature' : 'note';
+  }
+
+  function paintMemoCats(all) {
+    var rows = all || noteRows();
+    var counts = { note: 0, feature: 0 };
+    rows.forEach(function (n) { counts[noteCat(n)] += 1; });
+    Array.prototype.forEach.call(document.querySelectorAll('#memoCats .memocat'), function (btn) {
+      var key = btn.getAttribute('data-memocat');
+      var on = key === activeMemoCat;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      var c = btn.querySelector('.memocat__count');
+      if (c) c.textContent = String(counts[key] || 0);
+    });
+    if (memoText) memoText.placeholder = MEMO_CATS[activeMemoCat].ph;
+    var submitBtn = document.getElementById('memoSubmit');
+    if (submitBtn) submitBtn.textContent = activeMemoCat === 'feature' ? '요청 추가' : '메모 추가';
+  }
+
   function renderNotes(force) {
     var all = noteRows();
-    var sig = signature(all) + (state.loaded ? '#1' : '#0');
+    var shown = all.filter(function (n) { return noteCat(n) === activeMemoCat; });
+    var sig = signature(all) + '#' + activeMemoCat + (state.loaded ? '#1' : '#0');
     if (!force && sig === lastNoteSig) return;
     lastNoteSig = sig;
 
     noteList.textContent = '';
-    all.forEach(function (note) {
+    shown.forEach(function (note) {
       var card = document.createElement('article');
       card.className = 'note';
       card.setAttribute('data-id', note.id);
@@ -1142,7 +1185,9 @@
       card.appendChild(foot);
       noteList.appendChild(card);
     });
-    memoEmpty.hidden = !state.loaded || all.length !== 0;
+    memoEmpty.textContent = MEMO_CATS[activeMemoCat].empty;
+    memoEmpty.hidden = !state.loaded || shown.length !== 0;
+    paintMemoCats(all);
   }
 
   var memoText = document.getElementById('memoText');
@@ -1151,13 +1196,23 @@
     memoCount.textContent = memoText.value.length + ' / 500';
   });
 
+  Array.prototype.forEach.call(document.querySelectorAll('#memoCats .memocat'), function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-memocat');
+      if (!MEMO_CATS[key] || key === activeMemoCat) return;
+      activeMemoCat = key;
+      save('co.memoCat', key);
+      renderNotes(true);
+    });
+  });
+
   document.getElementById('memoForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var form = e.currentTarget;
     var v = memoText.value.trim();
     if (!v) { memoText.focus(); return; }
     var temp = {
-      id: 'tmp-' + Date.now(), room: 'memo', kind: 'memo', category: '',
+      id: 'tmp-' + Date.now(), room: 'memo', kind: 'memo', category: activeMemoCat,
       title: v, done: false, author: currentAuthor, at: Date.now()
     };
     state.items.unshift(temp);
@@ -1171,7 +1226,7 @@
     state.pending += 1;
     api('', {
       method: 'POST',
-      body: { room: 'memo', kind: 'memo', category: '', title: v, done: false, author: currentAuthor }
+      body: { room: 'memo', kind: 'memo', category: activeMemoCat, title: v, done: false, author: currentAuthor }
     }).then(function (rows) {
       var idx = findIndexById(temp.id);
       if (idx < 0) return;
@@ -1263,6 +1318,133 @@
 
   document.getElementById('pinGo').addEventListener('click', function () { goTo(activePin); });
 
+  /* ════════════════════════════════════════
+     OFFICE MAP — roaming characters (DK · JE)
+     Walk the floor between the 4 rooms with their live mood in a bubble
+     ════════════════════════════════════════ */
+
+  var FLOOR = {
+    desk:    { x: 34.5, y: 42.5 },  // 프로젝트실 · 책상 앞
+    project: { x: 46.5, y: 33 },
+    hub:     { x: 47,   y: 49 },
+    triprug: { x: 54,   y: 44 },    // 여행실 · 회의 테이블 옆
+    trip:    { x: 61,   y: 53 },
+    trip2:   { x: 78,   y: 53 },
+    lounge:  { x: 40.5, y: 53 },    // 데이트 라운지 앞
+    board:   { x: 27,   y: 51 },
+    sofa:    { x: 52.5, y: 61 },    // 메모 보드 · 소파 앞
+    sofa2:   { x: 53.5, y: 70 },
+    door:    { x: 47,   y: 84 }
+  };
+
+  var ROAM = {
+    DK: {
+      start: 'hub', delay: 600, speed: 92, wait: [1800, 3200],
+      route: ['project', 'hub', 'trip', 'trip2', 'trip', 'hub', 'door', 'hub', 'desk']
+    },
+    JE: {
+      start: 'sofa', delay: 1700, speed: 88, wait: [2200, 3800],
+      route: ['sofa2', 'hub', 'triprug', 'hub', 'lounge', 'board', 'lounge', 'hub', 'door', 'sofa']
+    }
+  };
+
+  var CHARA_LINES = {
+    DK: ['호섭이 화이팅!', '0919 최고 💛', '목업 오면 알려줘 📦'],
+    JE: ['0919 최고 💛', '스티커 시안 한번 봐줘 🎨', '커피 한 잔 하자 ☕']
+  };
+
+  var roam = {};
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function setBubble(who, value, pop) {
+    var st = roam[who];
+    if (!st || !st.bubble || st.bubble.textContent === value) return;
+    st.bubble.textContent = value;
+    if (pop) {
+      st.bubble.classList.remove('is-pop');
+      void st.bubble.offsetWidth;
+      st.bubble.classList.add('is-pop');
+    }
+  }
+
+  function renderCharaMoods() {
+    AUTHORS.forEach(function (author) {
+      var st = roam[author];
+      if (!st || !st.el) return;
+      if (st.sayUntil && Date.now() < st.sayUntil) return;
+      setBubble(author, moodValue(author), true);
+    });
+  }
+
+  function startChara(who) {
+    var el = document.querySelector('.chara[data-chara="' + who + '"]');
+    var cfg = ROAM[who];
+    if (!el || !cfg) return;
+    var spot = FLOOR[cfg.start] || FLOOR.hub;
+    var st = roam[who] = {
+      el: el,
+      bubble: el.querySelector('[data-role="bubble"]'),
+      x: spot.x, y: spot.y, step: 0,
+      timer: null, sayTimer: null, sayUntil: 0, line: 0
+    };
+    el.style.left = st.x + '%';
+    el.style.top = st.y + '%';
+    el.classList.remove('is-walking');
+    setBubble(who, moodValue(who), false);
+    if (reduceMotion) return;
+    st.timer = window.setTimeout(function () { walkStep(who); }, cfg.delay);
+  }
+
+  function walkStep(who) {
+    var st = roam[who];
+    var cfg = ROAM[who];
+    if (!st || !st.el) return;
+    var spot = FLOOR[cfg.route[st.step % cfg.route.length]];
+    st.step += 1;
+    if (!spot) return;
+    var tx = +(spot.x + (Math.random() - 0.5) * 2.2).toFixed(2);
+    var ty = +(spot.y + (Math.random() - 0.5) * 1.4).toFixed(2);
+    var dx = tx - st.x;
+    var dy = ty - st.y;
+    var dur = Math.max(850, Math.round(Math.sqrt(dx * dx + dy * dy) * cfg.speed));
+    st.x = tx; st.y = ty;
+    st.el.style.transitionDuration = dur + 'ms';
+    st.el.classList.toggle('is-left', dx < -0.3);
+    st.el.classList.add('is-walking');
+    st.el.style.left = tx + '%';
+    st.el.style.top = ty + '%';
+    window.clearTimeout(st.timer);
+    st.timer = window.setTimeout(function () {
+      st.el.classList.remove('is-walking');
+      var w = cfg.wait;
+      var pause = Math.round(w[0] + Math.random() * (w[1] - w[0]));
+      st.timer = window.setTimeout(function () { walkStep(who); }, pause);
+    }, dur + 140);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.chara'), function (el) {
+    el.addEventListener('click', function () {
+      var who = el.getAttribute('data-chara');
+      el.classList.remove('is-hop');
+      void el.offsetWidth;
+      el.classList.add('is-hop');
+      window.setTimeout(function () { el.classList.remove('is-hop'); }, 820);
+
+      var st = roam[who];
+      if (!st || reduceMotion) return;
+      var lines = ['오사카 ' + ddayLabel() + ' ✈️'].concat(CHARA_LINES[who] || []);
+      var line = lines[st.line % lines.length];
+      st.line += 1;
+      st.sayUntil = Date.now() + 3800;
+      setBubble(who, line, true);
+      window.clearTimeout(st.sayTimer);
+      st.sayTimer = window.setTimeout(function () {
+        st.sayUntil = 0;
+        setBubble(who, moodValue(who), true);
+      }, 3800);
+    });
+  });
+
   /* ── boot ────────────────────────────────── */
   function renderAll(soft) {
     renderChecklists();
@@ -1285,6 +1467,8 @@
     renderAll();
     refresh(false);
     startPolling();
+    startChara('DK');
+    startChara('JE');
   }
 
   setupFaces();

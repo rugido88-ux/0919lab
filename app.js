@@ -480,10 +480,10 @@
   function renderIdeas(force) {
     var all = ideaRows();
     var shown = all.filter(function (d) { return activeCat === 'all' || d.category === activeCat; });
-    var sig = signature(shown) + '#' + activeCat;
+    var sig = signature(shown) + '#' + activeCat + (state.loaded ? '#1' : '#0');
     if (!force && sig === lastIdeaSig) {
-      text('dateCount', all.length + '개');
-      text('statDate', String(all.length));
+      text('dateCount', state.loaded ? all.length + '개' : '—');
+      text('statDate', state.loaded ? String(all.length) : '—');
       return;
     }
     lastIdeaSig = sig;
@@ -534,9 +534,9 @@
       ideaList.appendChild(li);
     });
 
-    ideaEmpty.hidden = shown.length !== 0;
-    text('dateCount', all.length + '개');
-    text('statDate', String(all.length));
+    ideaEmpty.hidden = !state.loaded || shown.length !== 0;
+    text('dateCount', state.loaded ? all.length + '개' : '—');
+    text('statDate', state.loaded ? String(all.length) : '—');
   }
 
   function findIndexById(id) {
@@ -650,7 +650,7 @@
 
   function renderNotes(force) {
     var all = noteRows();
-    var sig = signature(all);
+    var sig = signature(all) + (state.loaded ? '#1' : '#0');
     if (!force && sig === lastNoteSig) return;
     lastNoteSig = sig;
 
@@ -688,7 +688,7 @@
       card.appendChild(foot);
       noteList.appendChild(card);
     });
-    memoEmpty.hidden = all.length !== 0;
+    memoEmpty.hidden = !state.loaded || all.length !== 0;
   }
 
   var memoText = document.getElementById('memoText');

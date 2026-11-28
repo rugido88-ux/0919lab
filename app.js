@@ -1441,12 +1441,42 @@
     }, dur + 140);
   }
 
-  /* ── ask popover: tap a character to hand a job to Pickle ── */
+  /* ── ask popover: tap Pickle (the fixed assistant) to hand it a job ── */
   var askPop = document.getElementById('askPop');
   var askForm = document.getElementById('askForm');
   var askInput = document.getElementById('askInput');
   var mapEl = document.getElementById('map');
   var askWho = null;
+
+  /* ── 2.5D depth sorter ─────────────────────────────────────────
+     Every furniture cutout sits at z = its floor-contact y% × 10.
+     Each frame the characters take the z of their own feet, so walking
+     up (behind a desk, sofa, table, front wall) puts them under it and
+     walking down puts them back in front. */
+  var pickleEl = document.querySelector('.chara--pickle');
+  var PICKLE_Y = 66.4;
+  var depthStamp = 0;
+
+  function depthTick(ts) {
+    window.requestAnimationFrame(depthTick);
+    if (ts - depthStamp < 28) return;
+    depthStamp = ts;
+    if (!mapEl) return;
+    var mr = mapEl.getBoundingClientRect();
+    if (!mr.height) return;
+    Object.keys(roam).forEach(function (w) {
+      var st = roam[w];
+      if (!st || !st.el) return;
+      var r = st.el.getBoundingClientRect();
+      var z = Math.round((r.bottom - mr.top) / mr.height * 1000);
+      if (st.z !== z) { st.z = z; st.el.style.zIndex = z; }
+    });
+    if (pickleEl) {
+      var pz = Math.round(PICKLE_Y * 10);
+      if (pickleEl.style.zIndex !== String(pz)) pickleEl.style.zIndex = pz;
+    }
+  }
+  window.requestAnimationFrame(depthTick);
 
   function charaNode(who) {
     return (roam[who] && roam[who].el) || document.querySelector('.chara[data-chara="' + who + '"]');
@@ -1654,8 +1684,19 @@
       el.classList.add('is-hop');
       window.setTimeout(function () { el.classList.remove('is-hop'); }, 820);
 
-      if (!askPop.hidden && askWho === who) { closeAsk(); return; }
+      /* Pickle — the fixed assistant: hand it a job */
+      if (who === 'PICKLE') {
+        if (!askPop.hidden && askWho === who) { closeAsk(); return; }
+        if (!askPop.hidden) closeAsk(false);
+        var pt = centerOf(el) || { x: window.innerWidth / 2, y: window.innerHeight * 0.62 };
+        confetti.burst(pt.x, pt.y);
+        toast('콜리가 도와드릴게요 🫧');
+        openAsk(who);
+        return;
+      }
 
+      /* DK · JE — just a hop and a playful line, no task popover */
+      if (!askPop.hidden) closeAsk(false);
       var st = roam[who];
       if (st && !reduceMotion) {
         var lines = ['오사카 ' + ddayLabel() + ' ✈️'].concat(CHARA_LINES[who] || []);
@@ -1669,7 +1710,6 @@
           setBubble(who, moodValue(who), true);
         }, 3800);
       }
-      openAsk(who);
     });
   });
 

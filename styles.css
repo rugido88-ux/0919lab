@@ -488,6 +488,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 
 .map {
   position: relative;
+  isolation: isolate; /* one stacking context so map layers, characters, pins and popover sort together */
   border-radius: var(--r-m);
   overflow: hidden;
   background: #FCFAF6;
@@ -495,11 +496,23 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 }
 .map__img { display: block; width: 100%; height: auto; }
 
-/* ── roaming characters (DK · JE) ───────────── */
+/* ── 2.5D depth: furniture cutouts sliced from office-map.png ──
+   every pixel is identical to the base map, so they are invisible until a
+   character slides behind them. z-index = the furniture's floor-contact
+   y% × 10, the same scale the characters' own z-index uses. */
+.maplayer {
+  position: absolute;
+  display: block;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ── roaming characters (DK · JE) + Pickle ───────────── */
 .map__chars {
   position: absolute;
   inset: 0;
-  z-index: 12;
   pointer-events: none;
 }
 .chara {
@@ -516,10 +529,12 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   pointer-events: auto;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  z-index: 12;
+  z-index: 400; /* replaced every frame by the depth sorter (feet y% × 10) */
 }
 .chara--dk { width: 5.6%; }
 .chara--je { width: 7%; }
+.chara--pickle { width: 14.2%; }
+.chara--pickle .chara__img { transform-origin: 50% 100%; }
 .chara__body {
   position: relative;
   display: block;
@@ -577,7 +592,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 .map__bubbles {
   position: absolute;
   inset: 0;
-  z-index: 33;
+  z-index: 960;
   pointer-events: none;
 }
 .map__bubbles .chara__bubble {
@@ -639,13 +654,71 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 @media (max-width: 560px) {
   .chara--dk { width: 6.7%; }
   .chara--je { width: 8.4%; }
+  .chara--pickle { width: 16%; }
   .chara__bubble { font-size: clamp(9px, 2vw, 10.5px); padding: 3px 7px; }
 }
 
-/* ── ask popover (tap a character) ─────────── */
+/* ── Pickle: the fixed assistant on the map ─── */
+.chara--pickle .chara__body {
+  animation: pickle-idle 3.4s ease-in-out infinite;
+}
+.chara--pickle .chara__shadow {
+  width: 112%;
+  height: 22%;
+  transform: translate(-50%, 26%);
+  animation: pickle-shadow 3.4s ease-in-out infinite;
+}
+.chara--pickle:hover .chara__body,
+.chara--pickle:focus-visible .chara__body { animation-play-state: paused; }
+.pickle__tag {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, -2px);
+  padding: 3px 8px 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 196, 226, .95);
+  background: rgba(255, 255, 255, .96);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 5px 12px -6px rgba(60, 50, 34, .42);
+  font-size: clamp(8.5px, 1.05vw + 2.6px, 10.5px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #3A5875;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pickle__tag::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #6FB3E8;
+  vertical-align: 1px;
+  animation: pickle-dot 2.6s ease-in-out infinite;
+}
+@keyframes pickle-idle {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-2.6%) scale(1.005, .995); }
+}
+@keyframes pickle-shadow {
+  0%, 100% { transform: translate(-50%, 26%) scale(1); opacity: .92; }
+  50% { transform: translate(-50%, 26%) scale(.94); opacity: .72; }
+}
+@keyframes pickle-dot {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+.chara--pickle.is-hop .chara__body { animation: chara-hop .78s cubic-bezier(.3, .9, .35, 1) 1; }
+
+/* ── ask popover (tap Pickle) ─────────── */
 .askpop {
   position: absolute;
-  z-index: 40;
+  z-index: 970;
   width: min(272px, calc(100% - 16px));
   padding: 12px 12px 10px;
   border-radius: 14px;
@@ -743,7 +816,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   border: 2px solid rgba(92, 127, 166, .5);
   background: radial-gradient(circle, rgba(92, 127, 166, .18) 0%, rgba(92, 127, 166, 0) 70%);
   pointer-events: none;
-  z-index: 11;
+  z-index: 5;
   animation: mapRipple .95s ease-out forwards;
 }
 @keyframes mapRipple {
@@ -768,12 +841,15 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   .chara.is-walking .chara__body,
   .chara.is-walking .chara__shadow,
   .chara.is-hop .chara__body,
+  .chara--pickle .chara__body,
+  .chara--pickle .chara__shadow,
+  .pickle__tag::before,
   .chara__bubble.is-pop { animation: none; }
 }
 
 .pin {
   position: absolute;
-  z-index: 30;
+  z-index: 950;
   display: flex;
   align-items: center;
   gap: 6px;

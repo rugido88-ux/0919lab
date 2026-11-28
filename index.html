@@ -8,7 +8,7 @@
 <title>연구일구 · 0919 Creative Lab</title>
 <meta name="description" content="연구하고 일구다 · 0919 Creative Lab">
 <link rel="icon" href="assets/logo-919-mark.png">
-<link rel="stylesheet" href="styles.css?v=20261128p">
+<link rel="stylesheet" href="styles.css?v=20261128q">
 <script>
   try { if (sessionStorage.getItem('co.unlocked') === '1') document.documentElement.classList.add('is-unlocked'); } catch (e) {}
 </script>
@@ -129,13 +129,66 @@
         <div class="mapcard__head">
           <div>
             <h3 class="mapcard__title">오피스 맵</h3>
-            <p class="mapcard__sub">핀=방 요약 · 캐릭터=피클에게 부탁 · 바닥=캐릭터 부르기</p>
+            <p class="mapcard__sub">핀=방 요약 · 콜리=피클에게 부탁 · DK·JE=인사 · 바닥=캐릭터 부르기</p>
           </div>
           <span class="pill pill--soft">4 rooms</span>
         </div>
 
         <div class="map" id="map">
           <img src="assets/office-map.png" alt="연구일구 오피스 맵" class="map__img" width="1080" height="1080" loading="eager" decoding="async">
+
+          <!-- 2.5D depth: pixel-exact furniture cutouts from office-map.png, z = floor-contact y% * 10 -->
+          <img class="maplayer" src="assets/layers/desk.png" alt="" aria-hidden="true"
+               style="left:14.9074%;top:20.3704%;width:28.9815%;z-index:390"
+               width="313" height="206" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/chair.png" alt="" aria-hidden="true"
+               style="left:25.8333%;top:27.2222%;width:12.2222%;z-index:433"
+               width="132" height="178" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/table.png" alt="" aria-hidden="true"
+               style="left:52.4074%;top:24.2593%;width:32.7778%;z-index:496"
+               width="354" height="276" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/armchair.png" alt="" aria-hidden="true"
+               style="left:11.7593%;top:56.8519%;width:14.7222%;z-index:724"
+               width="159" height="172" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/sidetable.png" alt="" aria-hidden="true"
+               style="left:18.8889%;top:51.2963%;width:9.0741%;z-index:606"
+               width="98" height="106" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/pouf.png" alt="" aria-hidden="true"
+               style="left:26.6667%;top:55.9259%;width:9.0741%;z-index:646"
+               width="98" height="100" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/coffee.png" alt="" aria-hidden="true"
+               style="left:24.4444%;top:63.3333%;width:14.0741%;z-index:783"
+               width="152" height="168" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/suitcase.png" alt="" aria-hidden="true"
+               style="left:21.6667%;top:73.3333%;width:8.5185%;z-index:819"
+               width="92" height="96" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/plant-left.png" alt="" aria-hidden="true"
+               style="left:8.7037%;top:68.7037%;width:7.4074%;z-index:813"
+               width="80" height="140" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/sofa.png" alt="" aria-hidden="true"
+               style="left:55.1852%;top:54.1667%;width:28.3333%;z-index:807"
+               width="306" height="278" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/coffee-big.png" alt="" aria-hidden="true"
+               style="left:55.3704%;top:68.3333%;width:19.4444%;z-index:802"
+               width="210" height="132" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/plant-r1.png" alt="" aria-hidden="true"
+               style="left:82.7778%;top:50.1852%;width:10.9259%;z-index:648"
+               width="118" height="162" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/plant-r2.png" alt="" aria-hidden="true"
+               style="left:83.7037%;top:65.0%;width:10.0%;z-index:813"
+               width="108" height="180" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/candle.png" alt="" aria-hidden="true"
+               style="left:80.9259%;top:75.3704%;width:8.5185%;z-index:835"
+               width="92" height="92" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/mapboard.png" alt="" aria-hidden="true"
+               style="left:5.0%;top:42.963%;width:15.0%;z-index:672"
+               width="162" height="268" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/wall-left.png" alt="" aria-hidden="true"
+               style="left:0.0%;top:81.6667%;width:39.0741%;z-index:890"
+               width="422" height="198" decoding="async" loading="lazy">
+          <img class="maplayer" src="assets/layers/wall-right.png" alt="" aria-hidden="true"
+               style="left:56.8519%;top:82.037%;width:43.1481%;z-index:890"
+               width="466" height="194" decoding="async" loading="lazy">
 
           <div class="map__chars" id="mapChars">
             <button type="button" class="chara chara--dk" data-chara="DK" style="left:47.8%; top:46%" aria-label="DK 캐릭터 — 인사 걸기">
@@ -149,6 +202,13 @@
               <span class="chara__bubble" data-role="bubble" aria-hidden="true">여행 설렘 ✈️</span>
               <span class="chara__body">
                 <img class="chara__img" src="assets/char-je.png" alt="" width="115" height="260" loading="lazy" decoding="async">
+              </span>
+              <span class="chara__shadow" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="chara chara--pickle" data-chara="PICKLE" style="left:47.6%; top:66.4%" aria-label="콜리 — 피클 비서에게 무엇이든 부탁하기">
+              <span class="pickle__tag" aria-hidden="true">콜리</span>
+              <span class="chara__body">
+                <img class="chara__img" src="assets/char-pickle.png" alt="" width="315" height="260" loading="lazy" decoding="async">
               </span>
               <span class="chara__shadow" aria-hidden="true"></span>
             </button>
@@ -468,6 +528,6 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261128p"></script>
+<script src="app.js?v=20261128q"></script>
 </body>
 </html>

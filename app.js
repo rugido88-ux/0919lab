@@ -263,7 +263,7 @@
         state.loaded = true;
         setOnline(true);
         save(KEY.cache, state.items);
-        renderAll();
+        renderAll(true);
       })
       .catch(function () {
         setOnline(false);
@@ -272,7 +272,7 @@
           if (Array.isArray(cached) && cached.length) {
             state.items = cached.map(norm);
             state.loaded = true;
-            renderAll();
+            renderAll(true);
           }
         }
         if (!silent) toast('연결이 잠시 흔들렸어요 — 마지막으로 받은 상태를 보여드려요');
@@ -797,10 +797,10 @@
   document.getElementById('pinGo').addEventListener('click', function () { goTo(activePin); });
 
   /* ── boot ────────────────────────────────── */
-  function renderAll() {
+  function renderAll(soft) {
     renderChecklists();
-    renderIdeas(true);
-    renderNotes(true);
+    renderIdeas(!soft);
+    renderNotes(!soft);
     renderPins();
   }
 

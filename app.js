@@ -680,9 +680,6 @@
     paintAuthor();
   }
 
-  buildMemberChrome();
-  paintAuthor();
-
   /* ════════════════════════════════════════
      TODAY'S MOOD — DK × JE
      stored as lab_items rows:
@@ -2084,6 +2081,7 @@
     MEMBERS.forEach(function (m) { startChara(m); });
   }
 
+  buildMemberChrome();
   setupFaces();
   buildMoodChips();
   paintChrome();

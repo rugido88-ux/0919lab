@@ -1118,10 +1118,7 @@
       empty: '아직 기능 요청이 없어요. 피클에게 시킬 일을 적어보세요.'
     }
   };
-  var activeMemoCat = (function () {
-    var saved = load('co.memoCat', null);
-    return MEMO_CATS[saved] ? saved : 'note';
-  })();
+  var activeMemoCat = 'note';   // 메모 탭은 항상 일상 메모에서 시작
 
   function noteCat(row) {
     return row && String(row.category || '').toLowerCase() === 'feature' ? 'feature' : 'note';
@@ -1201,7 +1198,6 @@
       var key = btn.getAttribute('data-memocat');
       if (!MEMO_CATS[key] || key === activeMemoCat) return;
       activeMemoCat = key;
-      save('co.memoCat', key);
       renderNotes(true);
     });
   });

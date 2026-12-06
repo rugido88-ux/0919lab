@@ -883,11 +883,11 @@
   /* ── checklists ──────────────────────────── */
   var CHECK_ROOMS = {
     project: ['p1', 'p2', 'p3'],
-    trip: ['t1', 't2', 't3', 't4', 't5', 't6']
+    trip: ['t1', 't2', 't3', 't4', 't5', 't6', 't7']
   };
   var CHECK_DEFAULTS = {
     project: { p1: true, p2: false, p3: false },
-    trip: { t1: true, t2: false, t3: false, t4: false, t5: false, t6: false }
+    trip: { t1: true, t2: false, t3: false, t4: false, t5: false, t6: false, t7: false }
   };
 
   function checkRow(room, key) {
@@ -1376,7 +1376,7 @@
       var head = when === 'D-DAY' ? 'D-DAY · ' : when + ' · ';
       return {
         meta: '준비 ' + t.done + ' / ' + t.total + ' 완료',
-        body: head + '12.18 15:05 인천 출발 · 호텔 니코 3박 · 마지막 날 교토 데이트립.'
+        body: head + '12.18 11:00 출발 · T2 라운지 · 호텔 니코 3박 · 마지막 날 교토 데이트립.'
       };
     }
     if (key === 'date') {

@@ -318,7 +318,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .toast__act {
-  pointer-events: auto;
+  pointer-events: none;
   margin-left: 10px;
   padding: 2px 8px;
   border: 1px solid rgba(247, 247, 245, .35);
@@ -330,6 +330,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   font-weight: 650;
   cursor: pointer;
 }
+.toast.is-on .toast__act { pointer-events: auto; }
 .icon-btn {
   display: grid;
   place-items: center;

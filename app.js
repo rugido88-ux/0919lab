@@ -55,6 +55,7 @@
       var act = document.createElement('button');
       act.type = 'button';
       act.className = 'toast__act';
+      act.tabIndex = -1;
       act.textContent = action.label;
       act.addEventListener('click', function () {
         el.classList.remove('is-on');

@@ -37,7 +37,7 @@
     var el = document.getElementById(id);
     if (el) el.textContent = value;
   }
-  function toast(msg) {
+  function toast(msg, action) {
     var el = document.getElementById('toast');
     if (!el) {
       el = document.createElement('div');
@@ -47,7 +47,22 @@
       el.setAttribute('aria-live', 'polite');
       document.body.appendChild(el);
     }
-    el.textContent = msg;
+    el.textContent = '';
+    var span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (action && action.label) {
+      var act = document.createElement('button');
+      act.type = 'button';
+      act.className = 'toast__act';
+      act.textContent = action.label;
+      act.addEventListener('click', function () {
+        el.classList.remove('is-on');
+        window.clearTimeout(toast._t);
+        if (typeof action.run === 'function') action.run();
+      });
+      el.appendChild(act);
+    }
     el.classList.add('is-on');
     window.clearTimeout(toast._t);
     toast._t = window.setTimeout(function () { el.classList.remove('is-on'); }, 3800);
@@ -881,49 +896,181 @@
   }
 
   /* ── checklists ──────────────────────────── */
-  var CHECK_ROOMS = {
-    project: ['p1', 'p2', 'p3'],
-    trip: ['t1', 't2', 't3', 't4', 't5', 't6', 't7']
-  };
-  var CHECK_DEFAULTS = {
-    project: { p1: true, p2: false, p3: false },
-    trip: { t1: true, t2: false, t3: false, t4: false, t5: false, t6: false, t7: false }
-  };
+  /* 프로젝트·여행 두 방이 같은 엔진 하나를 쓴다.
+     원래 항목은 index.html에 두고, DB에는 '달라진 것'만 남긴다:
+       kind 'check'      category=<항목 키>   → 완료 여부 (둘 다)
+       kind 'check-edit' category=<원래 키>   → 이름을 고친 원래 항목
+       kind 'check-del'  category=<원래 키>   → 지운 원래 항목
+     앱에서 새로 넣은 항목은 만들어진 키를 가진 'check' 행 하나다.
+     그래서 편집 기능이 생기기 전에 쌓인 행도 예전과 똑같이 읽힌다. */
+  var CHECK_ROOMS = ['project', 'trip'];
+  var CHECK_DEFAULTS = { project: { p1: true }, trip: { t1: true } };
+  var CHECK_SEED = {};
+  var CHECK_EDITING = null;   // 'room:key' — 이름을 고치는 중이면 그 목록은 다시 그리지 않는다
+  var tmpSeq = 0;
 
-  function checkRow(room, key) {
-    for (var i = 0; i < state.items.length; i++) {
-      var r = state.items[i];
-      if (r.room === room && r.kind === 'check' && r.category === key) return r;
+  function tmpId() {
+    tmpSeq += 1;
+    return 'tmp-' + tmpSeq + '-' + Date.now();
+  }
+
+  /* index.html에 적힌 원래 항목을 한 번만 읽어 둔다 */
+  function readCheckSeeds() {
+    CHECK_ROOMS.forEach(function (room) {
+      var list = document.querySelector('.check[data-check="' + room + '"]');
+      var items = [];
+      if (list) {
+        Array.prototype.forEach.call(list.querySelectorAll('.check__item'), function (li) {
+          var body = li.querySelector('.check__text');
+          var label = li.querySelector('.check__label');
+          items.push({
+            key: li.getAttribute('data-id') || ('s' + items.length),
+            title: (label || body) ? (label || body).textContent.trim() : '',
+            html: body ? body.innerHTML : ''
+          });
+        });
+      }
+      CHECK_SEED[room] = items;
+    });
+  }
+
+  function checkListOf(room) {
+    return document.querySelector('.check[data-check="' + room + '"]');
+  }
+
+  function rowsOf(room, key) {
+    return state.items.filter(function (r) {
+      return r.room === room && r.category === key;
+    });
+  }
+
+  function newestOf(rows, kind) {
+    var best = null;
+    rows.forEach(function (r) {
+      if (r.kind !== kind) return;
+      if (!best || (r.at || 0) >= (best.at || 0)) best = r;
+    });
+    return best;
+  }
+
+  /* 화면에 그릴 순서 그대로의 목록: 원래 항목 → 새로 넣은 항목(오래된 것부터) */
+  function checkModel(room) {
+    var model = [];
+    var seedKeys = {};
+
+    (CHECK_SEED[room] || []).forEach(function (seed) {
+      seedKeys[seed.key] = true;
+      var rows = rowsOf(room, seed.key);
+      if (newestOf(rows, 'check-del')) return;
+      var edit = newestOf(rows, 'check-edit');
+      var doneRow = newestOf(rows, 'check');
+      var renamed = !!(edit && edit.title);
+      model.push({
+        key: seed.key,
+        seeded: true,
+        title: renamed ? edit.title : seed.title,
+        html: renamed ? '' : seed.html,
+        done: doneRow ? doneRow.done : !!CHECK_DEFAULTS[room][seed.key],
+        author: renamed ? (edit.author || '') : ''
+      });
+    });
+
+    var extra = state.items.filter(function (r) {
+      return r.room === room && r.kind === 'check' && r.category &&
+        !seedKeys[r.category] && r.title;
+    }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+
+    var seen = {};
+    var added = [];
+    extra.forEach(function (r) {
+      if (seen[r.category]) return;
+      seen[r.category] = true;
+      added.push({
+        key: r.category, seeded: false, title: r.title, html: '',
+        done: r.done, author: r.author, row: r
+      });
+    });
+    added.reverse();
+
+    return model.concat(added);
+  }
+
+  function findCheck(room, key) {
+    var model = checkModel(room);
+    for (var i = 0; i < model.length; i++) {
+      if (model[i].key === key) return model[i];
     }
     return null;
   }
-  function checkDone(room, key) {
-    var r = checkRow(room, key);
-    return r ? r.done : !!CHECK_DEFAULTS[room][key];
-  }
+
   function checkCount(room) {
-    var keys = CHECK_ROOMS[room], done = 0, missing = false;
-    keys.forEach(function (k) {
-      if (!checkRow(room, k)) missing = true;
-      if (checkDone(room, k)) done += 1;
-    });
-    return { done: done, total: keys.length, missing: missing };
+    var model = checkModel(room), done = 0;
+    model.forEach(function (i) { if (i.done) done += 1; });
+    return { done: done, total: model.length };
+  }
+
+  var CHECK_TICK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg>';
+  var CHECK_PENCIL = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 3.6l3.2 3.2M3.2 16.8l.9-3.7 8.2-8.2a1.4 1.4 0 0 1 2 0l.8.8a1.4 1.4 0 0 1 0 2l-8.2 8.2-3.7.9z"/></svg>';
+
+  function checkItemEl(item) {
+    var li = document.createElement('li');
+    li.className = 'check__item' + (item.done ? ' is-done' : '');
+    li.setAttribute('data-id', item.key);
+
+    var box = document.createElement('button');
+    box.type = 'button';
+    box.className = 'check__box';
+    box.setAttribute('aria-pressed', item.done ? 'true' : 'false');
+    box.setAttribute('aria-label', item.done ? '완료 취소' : '완료 표시');
+    box.innerHTML = CHECK_TICK;
+
+    var body = document.createElement('span');
+    body.className = 'check__text';
+    if (item.html) body.innerHTML = item.html;
+    else body.textContent = item.title;
+    if (!item.seeded && item.author) body.appendChild(authorChip(item.author));
+
+    var tools = document.createElement('span');
+    tools.className = 'check__tools';
+
+    var edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'check__tool check__tool--edit';
+    edit.setAttribute('aria-label', '수정');
+    edit.title = '수정';
+    edit.innerHTML = CHECK_PENCIL;
+
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'check__tool check__tool--del';
+    del.setAttribute('aria-label', '삭제');
+    del.title = '삭제';
+    del.textContent = '×';
+
+    tools.appendChild(edit);
+    tools.appendChild(del);
+
+    li.appendChild(box);
+    li.appendChild(body);
+    li.appendChild(tools);
+    return li;
   }
 
   function renderChecklists() {
-    Object.keys(CHECK_ROOMS).forEach(function (room) {
-      var list = document.querySelector('.check[data-check="' + room + '"]');
+    CHECK_ROOMS.forEach(function (room) {
+      var list = checkListOf(room);
       if (!list) return;
-      var items = list.querySelectorAll('.check__item');
+      if (CHECK_EDITING && CHECK_EDITING.indexOf(room + ':') === 0) return;
+
+      var model = checkModel(room);
+      list.textContent = '';
       var done = 0;
-      Array.prototype.forEach.call(items, function (li) {
-        var id = li.getAttribute('data-id');
-        var on = checkDone(room, id);
-        li.classList.toggle('is-done', on);
-        li.querySelector('.check__box').setAttribute('aria-pressed', on ? 'true' : 'false');
-        if (on) done += 1;
+      model.forEach(function (item) {
+        if (item.done) done += 1;
+        list.appendChild(checkItemEl(item));
       });
-      var label = done + ' / ' + items.length;
+
+      var label = done + ' / ' + model.length;
       if (room === 'project') {
         text('projProgress', label);
         text('statProject', label);
@@ -934,28 +1081,27 @@
     });
   }
 
-  function checkTitle(li) {
-    var el = li.querySelector('.check__label') || li.querySelector('.check__text');
-    return el ? el.textContent.trim() : '';
-  }
-
   function toggleCheck(room, key, li) {
-    var row = checkRow(room, key);
-    var next = !checkDone(room, key);
+    var item = findCheck(room, key);
+    if (!item) return;
+
+    var next = !item.done;
+    var row = item.seeded ? newestOf(rowsOf(room, key), 'check') : item.row;
     var prev = row ? row.done : null;
-    var wasLoaded = state.loaded;
+    var temp = null;
 
     if (row) {
       row.done = next;
     } else {
-      state.items.push({
-        id: 'tmp-' + Date.now(), room: room, kind: 'check', category: key,
-        title: checkTitle(li), done: next, author: currentAuthor, at: Date.now()
-      });
+      temp = {
+        id: tmpId(), room: room, kind: 'check', category: key,
+        title: item.title, done: next, author: currentAuthor, at: Date.now()
+      };
+      state.items.push(temp);
     }
     renderChecklists();
     renderPins();
-    if (next) cheer(li.querySelector('.check__box'));
+    if (next && li) cheer(li.querySelector('.check__box'));
 
     state.pending += 1;
     var request;
@@ -971,50 +1117,312 @@
     } else {
       request = api('', {
         method: 'POST',
-        body: { room: room, kind: 'check', category: key, title: checkTitle(li), done: next, author: currentAuthor }
+        body: { room: room, kind: 'check', category: key, title: item.title, done: next, author: currentAuthor }
       }).then(function (rows) {
-        var tmp = null;
-        for (var i = 0; i < state.items.length; i++) {
-          if (state.items[i].room === room && state.items[i].kind === 'check' && state.items[i].category === key) {
-            tmp = state.items[i];
-            break;
-          }
-        }
-        if (tmp && rows && rows[0]) state.items[state.items.indexOf(tmp)] = norm(rows[0]);
+        var idx = temp ? state.items.indexOf(temp) : -1;
+        if (idx < 0) return;
+        if (rows && rows[0]) state.items[idx] = norm(rows[0]);
+        else state.items.splice(idx, 1);
       });
     }
 
     request.catch(function () {
       if (row) row.done = prev;
-      else {
-        state.items = state.items.filter(function (r) {
-          return !(r.room === room && r.kind === 'check' && r.category === key && String(r.id).indexOf('tmp-') === 0);
-        });
+      else if (temp) {
+        var idx = state.items.indexOf(temp);
+        if (idx >= 0) state.items.splice(idx, 1);
       }
-      renderAll();
       toast('체크를 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
     }).then(function () {
       state.pending -= 1;
       save(KEY.cache, state.items);
-      if (!wasLoaded) refresh(true);
+      renderChecklists();
+      renderPins();
     });
+  }
+
+  function addCheckItem(room, title) {
+    var key = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var temp = {
+      id: tmpId(), room: room, kind: 'check', category: key,
+      title: title, done: false, author: currentAuthor, at: Date.now()
+    };
+    state.items.push(temp);
+    renderChecklists();
+    renderPins();
+
+    state.pending += 1;
+    api('', {
+      method: 'POST',
+      body: { room: room, kind: 'check', category: key, title: title, done: false, author: currentAuthor }
+    }).then(function (rows) {
+      var idx = state.items.indexOf(temp);
+      if (idx < 0) return;
+      if (rows && rows[0]) state.items[idx] = norm(rows[0]);
+      else state.items.splice(idx, 1);
+    }).catch(function () {
+      var idx = state.items.indexOf(temp);
+      if (idx >= 0) state.items.splice(idx, 1);
+      toast('항목을 추가하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+      renderChecklists();
+      renderPins();
+    });
+  }
+
+  function renameCheck(room, key, title) {
+    var item = findCheck(room, key);
+    if (!item || title === item.title) { renderChecklists(); renderPins(); return; }
+
+    var rows = rowsOf(room, key);
+    var editRow = null;
+    var temp = null;
+    var prev = null;
+
+    if (item.seeded) {
+      editRow = newestOf(rows, 'check-edit');
+      if (editRow) {
+        prev = editRow.title;
+        editRow.title = title;
+      } else {
+        temp = {
+          id: tmpId(), room: room, kind: 'check-edit', category: key,
+          title: title, done: false, author: currentAuthor, at: Date.now()
+        };
+        state.items.push(temp);
+      }
+    } else {
+      editRow = item.row;
+      prev = editRow.title;
+      editRow.title = title;
+    }
+    renderChecklists();
+    renderPins();
+
+    state.pending += 1;
+    var request;
+    if (editRow) {
+      request = api('?id=eq.' + encodeURIComponent(editRow.id), { method: 'PATCH', body: { title: title } })
+        .then(function (out) {
+          if (out && out[0]) {
+            var idx = state.items.indexOf(editRow);
+            if (idx >= 0) state.items[idx] = norm(out[0]);
+          }
+        });
+    } else {
+      request = api('', {
+        method: 'POST',
+        body: { room: room, kind: 'check-edit', category: key, title: title, done: false, author: currentAuthor }
+      }).then(function (out) {
+        var idx = temp ? state.items.indexOf(temp) : -1;
+        if (idx < 0) return;
+        if (out && out[0]) state.items[idx] = norm(out[0]);
+        else state.items.splice(idx, 1);
+      });
+    }
+
+    request.catch(function () {
+      if (editRow) editRow.title = prev;
+      else if (temp) {
+        var idx = state.items.indexOf(temp);
+        if (idx >= 0) state.items.splice(idx, 1);
+      }
+      toast('수정을 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+      renderChecklists();
+      renderPins();
+    });
+  }
+
+  /* 새로 넣은 항목은 그 행을 지우고, 원래 있던 항목은 '지움' 표시를 남긴다 */
+  function deleteCheck(room, key) {
+    var item = findCheck(room, key);
+    if (!item) return;
+
+    if (!item.seeded) {
+      var row = item.row;
+      var idx = state.items.indexOf(row);
+      if (idx < 0) return;
+      state.items.splice(idx, 1);
+      renderChecklists();
+      renderPins();
+
+      state.pending += 1;
+      api('?id=eq.' + encodeURIComponent(row.id), { method: 'DELETE', prefer: 'return=minimal' })
+        .then(function () {
+          toast('항목을 지웠어요', { label: '되돌리기', run: function () { restoreCheck(row); } });
+        })
+        .catch(function () {
+          state.items.splice(Math.min(idx, state.items.length), 0, row);
+          toast('삭제하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+        })
+        .then(function () {
+          state.pending -= 1;
+          save(KEY.cache, state.items);
+          renderChecklists();
+          renderPins();
+        });
+      return;
+    }
+
+    if (newestOf(rowsOf(room, key), 'check-del')) return;
+
+    var temp = {
+      id: tmpId(), room: room, kind: 'check-del', category: key,
+      title: '', done: false, author: currentAuthor, at: Date.now()
+    };
+    state.items.push(temp);
+    renderChecklists();
+    renderPins();
+
+    state.pending += 1;
+    api('', {
+      method: 'POST',
+      body: { room: room, kind: 'check-del', category: key, title: '', done: false, author: currentAuthor }
+    }).then(function (out) {
+      var idx = state.items.indexOf(temp);
+      var saved = null;
+      if (idx >= 0) {
+        if (out && out[0]) { saved = norm(out[0]); state.items[idx] = saved; }
+        else state.items.splice(idx, 1);
+      }
+      toast('항목을 지웠어요', { label: '되돌리기', run: function () { undoDeleteCheck(saved); } });
+    }).catch(function () {
+      var idx = state.items.indexOf(temp);
+      if (idx >= 0) state.items.splice(idx, 1);
+      toast('삭제하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+      renderChecklists();
+      renderPins();
+    });
+  }
+
+  /* 되돌리기 ① 지운 항목을 다시 넣는다 (새로 넣었던 항목) */
+  function restoreCheck(row) {
+    if (!row || !row.title) return;
+    state.pending += 1;
+    api('', {
+      method: 'POST',
+      body: {
+        room: row.room, kind: 'check', category: row.category,
+        title: row.title, done: !!row.done, author: row.author || currentAuthor
+      }
+    }).then(function (out) {
+      if (out && out[0]) state.items.push(norm(out[0]));
+    }).catch(function () {
+      toast('되살리지 못했어요 — 다시 추가해 주세요');
+    }).then(function () {
+      state.pending -= 1;
+      save(KEY.cache, state.items);
+      renderChecklists();
+      renderPins();
+    });
+  }
+
+  /* 되돌리기 ② '지움' 표시를 걷어낸다 (원래 있던 항목) */
+  function undoDeleteCheck(rows) {
+    var list = (rows && rows.id) ? [rows] : rows;
+    if (!list || !list.length) return;
+    state.pending += 1;
+    api('?id=eq.' + encodeURIComponent(list[0].id), { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () {
+        var idx = findIndexById(list[0].id);
+        if (idx >= 0) state.items.splice(idx, 1);
+      })
+      .catch(function () {
+        toast('되돌리지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+      })
+      .then(function () {
+        state.pending -= 1;
+        save(KEY.cache, state.items);
+        renderChecklists();
+        renderPins();
+      });
+  }
+
+  function startCheckEdit(room, key, li) {
+    if (!li || li.classList.contains('is-editing')) return;
+    var item = findCheck(room, key);
+    if (!item) return;
+    var body = li.querySelector('.check__text');
+    if (!body) return;
+
+    var before = body.innerHTML;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'check__edit';
+    input.maxLength = 80;
+    input.value = item.title;
+    input.setAttribute('aria-label', '항목 이름 수정');
+
+    body.textContent = '';
+    body.appendChild(input);
+    li.classList.add('is-editing');
+    CHECK_EDITING = room + ':' + key;
+    input.focus();
+    input.select();
+
+    var done = false;
+    function finish(saveIt) {
+      if (done) return;
+      done = true;
+      CHECK_EDITING = null;
+      li.classList.remove('is-editing');
+      var value = input.value.trim();
+      if (saveIt && value && value !== item.title) {
+        renameCheck(room, key, value);
+      } else {
+        body.innerHTML = before;
+        renderChecklists();
+        renderPins();
+      }
+    }
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', function () { finish(true); });
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.check'), function (list) {
     var room = list.getAttribute('data-check');
     list.addEventListener('click', function (e) {
-      var box = e.target.closest('.check__box');
-      if (!box) return;
-      var li = box.closest('.check__item');
-      toggleCheck(room, li.getAttribute('data-id'), li);
+      var li = e.target.closest('.check__item');
+      if (!li) return;
+      var key = li.getAttribute('data-id');
+      if (e.target.closest('.check__tool--edit')) { startCheckEdit(room, key, li); return; }
+      if (e.target.closest('.check__tool--del')) { deleteCheck(room, key); return; }
+      if (e.target.closest('.check__box')) toggleCheck(room, key, li);
     });
   });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-addcheck]'), function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = form.querySelector('input[type="text"]');
+      var title = input ? input.value.trim() : '';
+      if (!title) { if (input) input.focus(); return; }
+      addCheckItem(form.getAttribute('data-addcheck'), title);
+      if (input) { input.value = ''; input.focus(); }
+      cheer(form.querySelector('.checkadd__btn'));
+    });
+  });
+
+  readCheckSeeds();
 
   /* ── date ideas ──────────────────────────── */
   var activeCat = 'all';
   var ideaList = document.getElementById('dateList');
   var ideaEmpty = document.getElementById('dateEmpty');
   var lastIdeaSig = null;
+  var IDEA_EDITING = false;   // 문구를 고치는 중이면 목록을 다시 그리지 않는다
 
   function ideaRows() {
     return state.items.filter(function (r) { return r.room === 'date' && r.kind === 'idea'; });
@@ -1038,6 +1446,7 @@
   }
 
   function renderIdeas(force) {
+    if (IDEA_EDITING && !force) return;
     var all = ideaRows();
     var shown = all.filter(function (d) { return activeCat === 'all' || d.category === activeCat; });
     var sig = signature(shown) + '#' + activeCat + (state.loaded ? '#1' : '#0');
@@ -1071,10 +1480,20 @@
       var txt = document.createElement('span');
       txt.className = 'idea__text';
       txt.textContent = idea.title;
+      txt.title = '눌러서 고치기';
+      txt.addEventListener('click', function () { startIdeaEdit(idea, li); });
 
       var tag = document.createElement('span');
       tag.className = 'idea__tag';
       tag.textContent = idea.category || '기타';
+
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'idea__edit';
+      edit.setAttribute('aria-label', '수정');
+      edit.title = '수정';
+      edit.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 3.6l3.2 3.2M3.2 16.8l.9-3.7 8.2-8.2a1.4 1.4 0 0 1 2 0l.8.8a1.4 1.4 0 0 1 0 2l-8.2 8.2-3.7.9z"/></svg>';
+      edit.addEventListener('click', function () { startIdeaEdit(idea, li); });
 
       var del = document.createElement('button');
       del.type = 'button';
@@ -1090,6 +1509,7 @@
       li.appendChild(box);
       li.appendChild(body);
       li.appendChild(tag);
+      li.appendChild(edit);
       li.appendChild(del);
       ideaList.appendChild(li);
     });
@@ -1104,6 +1524,64 @@
       if (state.items[i].id === id) return i;
     }
     return -1;
+  }
+
+  function startIdeaEdit(idea, li) {
+    if (IDEA_EDITING || !li) return;
+    var txt = li.querySelector('.idea__text');
+    if (!txt) return;
+
+    IDEA_EDITING = true;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'idea__edit-field';
+    input.maxLength = 60;
+    input.value = idea.title;
+    input.setAttribute('aria-label', '아이디어 수정');
+
+    txt.textContent = '';
+    txt.appendChild(input);
+    input.focus();
+    input.select();
+
+    var done = false;
+    function finish(saveIt) {
+      if (done) return;
+      done = true;
+      IDEA_EDITING = false;
+      var value = input.value.trim();
+      if (saveIt && value && value !== idea.title) renameIdea(idea, value);
+      else renderIdeas(true);
+    }
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', function () { finish(true); });
+  }
+
+  function renameIdea(idea, title) {
+    var idx = findIndexById(idea.id);
+    if (idx < 0) return;
+    var row = state.items[idx];
+    var prev = row.title;
+    row.title = title;
+    renderIdeas(true);
+    renderPins();
+
+    state.pending += 1;
+    api('?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { title: title } })
+      .catch(function () {
+        row.title = prev;
+        toast('수정을 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요');
+      })
+      .then(function () {
+        state.pending -= 1;
+        save(KEY.cache, state.items);
+        renderIdeas(true);
+        renderPins();
+      });
   }
 
   function toggleIdea(idea) {
@@ -1357,16 +1835,24 @@
   };
   var activePin = 'project';
 
+  function shortTitle(s) {
+    s = String(s || '');
+    return s.length > 22 ? s.slice(0, 21) + '…' : s;
+  }
+
   function pinCopy(key) {
     if (key === 'project') {
       var p = checkCount('project');
+      var open = checkModel('project').filter(function (i) { return !i.done; });
       var body;
-      if (!checkDone('project', 'p2') && !checkDone('project', 'p3')) {
-        body = '출력용 시안은 전달됐고, 인쇄처 실물 목업 확인과 원물 표기 확정이 남아 있어요.';
-      } else if (p.done === p.total) {
+      if (!p.total) {
+        body = '체크리스트가 비어 있어요. 아래에서 첫 할 일을 적어보세요.';
+      } else if (!open.length) {
         body = '시안·목업·원물 표기까지 모두 확인 완료. 이제 양산 일정만 남았어요.';
+      } else if (open.length <= 2) {
+        body = '남은 건 ' + open.map(function (i) { return shortTitle(i.title); }).join(' · ') + ' — 아래에서 마무리해요.';
       } else {
-        body = '한 걸음씩 정리 중이에요. 남은 항목은 아래 체크리스트에서 볼 수 있어요.';
+        body = '한 걸음씩 정리 중이에요. 남은 ' + open.length + '개는 아래 체크리스트에서 볼 수 있어요.';
       }
       return { meta: '체크 ' + p.done + ' / ' + p.total + ' 완료', body: body };
     }

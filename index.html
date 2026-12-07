@@ -8,7 +8,7 @@
 <title>연구일구 · 0919 Creative Lab</title>
 <meta name="description" content="연구하고 일구다 · 0919 Creative Lab">
 <link rel="icon" href="assets/logo-919-mark.png">
-<link rel="stylesheet" href="styles.css?v=20261206b">
+<link rel="stylesheet" href="styles.css?v=20261207a">
 <script>
   try { if (sessionStorage.getItem('co.unlocked') === '1') document.documentElement.classList.add('is-unlocked'); } catch (e) {}
 </script>
@@ -313,6 +313,10 @@
             <span class="check__text">원물 표기('참치&amp;대구') 최종 확인</span>
           </li>
         </ul>
+        <form class="checkadd" data-addcheck="project" autocomplete="off">
+          <input class="field" type="text" maxlength="80" placeholder="새 할 일 추가" aria-label="새 할 일">
+          <button type="submit" class="checkadd__btn" aria-label="할 일 추가" title="추가">+</button>
+        </form>
       </article>
     </section>
 
@@ -479,6 +483,10 @@
             <span class="check__text">엔화 7~10만 엔 · 애플페이 교통카드 · Visit Japan Web</span>
           </li>
         </ul>
+        <form class="checkadd" data-addcheck="trip" autocomplete="off">
+          <input class="field" type="text" maxlength="80" placeholder="출국 전 준비 추가" aria-label="새 준비 항목">
+          <button type="submit" class="checkadd__btn" aria-label="준비 항목 추가" title="추가">+</button>
+        </form>
       </article>
     </section>
 
@@ -558,6 +566,6 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261206b"></script>
+<script src="app.js?v=20261207a"></script>
 </body>
 </html>

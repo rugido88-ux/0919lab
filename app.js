@@ -912,6 +912,7 @@
   var CHECK_ROOMS = ['project', 'trip'];
   var CHECK_DEFAULTS = { project: { p1: true }, trip: { t1: true } };
   var CHECK_SEED = {};
+  var CHECK_SIG = {};        // 목록별 마지막 렌더 지문
   var CHECK_EDITING = null;   // 'room:key' — 이름을 고치는 중이면 그 목록은 다시 그리지 않는다
   var tmpSeq = 0;
 
@@ -1069,12 +1070,8 @@
       if (CHECK_EDITING && CHECK_EDITING.indexOf(room + ':') === 0) return;
 
       var model = checkModel(room);
-      list.textContent = '';
       var done = 0;
-      model.forEach(function (item) {
-        if (item.done) done += 1;
-        list.appendChild(checkItemEl(item));
-      });
+      model.forEach(function (item) { if (item.done) done += 1; });
 
       var label = done + ' / ' + model.length;
       if (room === 'project') {
@@ -1084,6 +1081,17 @@
         text('tripProgress', label);
         text('statTrip', label);
       }
+
+      /* 달라진 게 없으면 DOM을 다시 만들지 않는다 — 폴링이 탭 도중에 목록을
+         갈아치우면 그 탭이 먹히지 않기 때문. */
+      var sig = model.map(function (item) {
+        return [item.key, item.done ? 1 : 0, item.title, item.author].join('~');
+      }).join('|');
+      if (sig === CHECK_SIG[room] && list.children.length) return;
+      CHECK_SIG[room] = sig;
+
+      list.textContent = '';
+      model.forEach(function (item) { list.appendChild(checkItemEl(item)); });
     });
   }
 

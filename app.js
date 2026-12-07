@@ -469,17 +469,20 @@
     loaded: false,
     fetching: false,
     online: false,
-    pending: 0   // optimistic writes in flight — polling skips while > 0
+    pending: 0,   // optimistic writes in flight — polling skips while > 0
+    mark: 0       // bumps on every write, so a fetch that started before it is dropped
   };
 
   function api(query, opts) {
     opts = opts || {};
+    var method = opts.method || 'GET';
+    if (method !== 'GET') state.mark += 1;   // 이 시점 이후에 돌아온 예전 조회는 버린다
     var headers = {
       'apikey': SUPA.key,
       'Content-Type': 'application/json',
       'Prefer': opts.prefer || 'return=representation'
     };
-    var init = { method: opts.method || 'GET', headers: headers };
+    var init = { method: method, headers: headers };
     if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
     return fetch(SUPA.url + SUPA.table + (query || ''), init).then(function (res) {
       return res.text().then(function (body) {
@@ -519,11 +522,13 @@
   function refresh(silent) {
     if (state.fetching || state.pending > 0) return Promise.resolve();
     state.fetching = true;
+    var mark = state.mark;
     return api('?select=*&order=created_at.desc')
       .then(function (rows) {
-        state.items = rows.map(norm);
-        state.loaded = true;
         setOnline(true);
+        state.loaded = true;
+        if (mark !== state.mark) return;   // 사이에 쓰기가 있었다 → 이 응답으로 덮어쓰지 않는다
+        state.items = rows.map(norm);
         save(KEY.cache, state.items);
         renderAll(true);
         seedMoods();

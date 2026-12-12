@@ -909,8 +909,14 @@
        kind 'check-del'  category=<원래 키>   → 지운 원래 항목
      앱에서 새로 넣은 항목은 만들어진 키를 가진 'check' 행 하나다.
      그래서 편집 기능이 생기기 전에 쌓인 행도 예전과 똑같이 읽힌다. */
-  var CHECK_ROOMS = ['project', 'trip'];
-  var CHECK_DEFAULTS = { project: { p1: true }, trip: { t1: true } };
+  var CHECK_ROOMS = ['project', 'trip', 'zipcut'];
+  var CHECK_DEFAULTS = { project: { p1: true }, trip: { t1: true }, zipcut: {} };
+  /* 목록마다 진행률을 보여 줄 자리 (탭 안 배지 · 오피스 통계 카드) */
+  var CHECK_LABELS = {
+    project: ['projProgress', 'statProject'],
+    trip: ['tripProgress', 'statTrip'],
+    zipcut: ['zipcutProgress']
+  };
   var CHECK_SEED = {};
   var CHECK_SIG = {};        // 목록별 마지막 렌더 지문
   var CHECK_EDITING = null;   // 'room:key' — 이름을 고치는 중이면 그 목록은 다시 그리지 않는다
@@ -1074,13 +1080,7 @@
       model.forEach(function (item) { if (item.done) done += 1; });
 
       var label = done + ' / ' + model.length;
-      if (room === 'project') {
-        text('projProgress', label);
-        text('statProject', label);
-      } else {
-        text('tripProgress', label);
-        text('statTrip', label);
-      }
+      (CHECK_LABELS[room] || []).forEach(function (id) { text(id, label); });
 
       /* 달라진 게 없으면 DOM을 다시 만들지 않는다 — 폴링이 탭 도중에 목록을
          갈아치우면 그 탭이 먹히지 않기 때문. */

@@ -8,7 +8,7 @@
 <title>연구일구 · 0919 Creative Lab</title>
 <meta name="description" content="연구하고 일구다 · 0919 Creative Lab">
 <link rel="icon" href="assets/logo-919-mark.png">
-<link rel="stylesheet" href="styles.css?v=20261207d">
+<link rel="stylesheet" href="styles.css?v=20261212a">
 <script>
   try { if (sessionStorage.getItem('co.unlocked') === '1') document.documentElement.classList.add('is-unlocked'); } catch (e) {}
 </script>
@@ -75,6 +75,7 @@
     <div class="tabs__row">
       <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="view-office" data-view="office">오피스</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-project" data-view="project">호섭이 프로젝트</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-zipcut" data-view="zipcut">🔑 집컷</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-trip" data-view="trip">여행 계획</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-date" data-view="date">데이트 계획</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-memo" data-view="memo">메모</button>
@@ -316,6 +317,85 @@
         <form class="checkadd" data-addcheck="project" autocomplete="off">
           <input class="field" type="text" maxlength="80" placeholder="새 할 일 추가" aria-label="새 할 일">
           <button type="submit" class="checkadd__btn" aria-label="할 일 추가" title="추가">+</button>
+        </form>
+      </article>
+    </section>
+
+    <!-- ══════════ 집컷 프로젝트 ══════════ -->
+    <section class="view" id="view-zipcut" role="tabpanel" aria-label="집컷 프로젝트">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">프로젝트실 · 2호</p>
+          <h2 class="page-title">집컷 (ZipCut)</h2>
+          <p class="page-sub">위험한 집은 입구컷, 통과한 집만 열쇠로 열어드려요</p>
+        </div>
+        <span class="pill pill--zip">신규 · 12/12</span>
+      </div>
+
+      <article class="card card--zip">
+        <div class="ziphero">
+          <span class="ziphero__mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.8 14.6 16 5.4l11.2 9.2"></path>
+              <path d="M7.6 13.4v12.6h16.8V13.4"></path>
+              <circle cx="16" cy="17.9" r="2.5"></circle>
+              <path d="M16 20.4v3.1"></path>
+            </svg>
+          </span>
+          <div class="ziphero__id">
+            <h3 class="ziphero__name">집컷 (ZipCut)</h3>
+            <p class="ziphero__sub">2030 첫 자취러를 위한 안전 매물 큐레이션 · 집 + 열쇠구멍 심볼</p>
+          </div>
+          <div class="zipswatch" aria-label="브랜드 컬러">
+            <span class="zipswatch__dot zipswatch__dot--yellow" title="#F7C242"></span>
+            <span class="zipswatch__dot zipswatch__dot--ink" title="#18181B"></span>
+            <span class="zipswatch__hex">#F7C242 · #18181B</span>
+          </div>
+        </div>
+
+        <p class="zipmission">위험한 집은 <b>입구컷</b>, 통과한 집만 <b>열쇠로</b> 열어드려요</p>
+
+        <div class="zipacts">
+          <a class="zipbtn zipbtn--primary" href="https://rugido88-ux.github.io/zipcut/?start=1" target="_blank" rel="noopener">
+            <span class="zipbtn__emoji" aria-hidden="true">🌐</span>
+            <span class="zipbtn__txt">집컷 웹앱 열기</span>
+            <span class="zipbtn__hint">30초 진단</span>
+          </a>
+          <a class="zipbtn" href="https://open.kakao.com/o/gpLNO50i" target="_blank" rel="noopener">
+            <span class="zipbtn__emoji" aria-hidden="true">💬</span>
+            <span class="zipbtn__txt">관악구 오픈채팅방</span>
+            <span class="zipbtn__hint">집컷 레터</span>
+          </a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__head">
+          <h3 class="card__title">JE UX/UI 개선 아이디어 &amp; 피드백</h3>
+          <span class="pill pill--soft" id="zipcutProgress">0 / 4</span>
+        </div>
+        <p class="card__note">위 + 버튼으로 개선 아이디어나 레퍼런스 링크를 추가해 주세요! (DK · JE 실시간 동기화)</p>
+        <ul class="check" data-check="zipcut">
+          <li class="check__item" data-id="z1">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">이따 집 가서 UX/UI 개선 아이디어 여기 편하게 적어줘!</span>
+          </li>
+          <li class="check__item" data-id="z2">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">첫 화면(Hero) 집+열쇠구멍 심볼 &amp; 브랜드 톤 최종 다듬기</span>
+          </li>
+          <li class="check__item" data-id="z3">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">3스텝 온보딩 타이포·여백·노랑(#F7C242) 밸런스 피드백</span>
+          </li>
+          <li class="check__item" data-id="z4">
+            <button type="button" class="check__box" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.6"/></svg></button>
+            <span class="check__text">지도 위 TOP 3 핀 위계 및 2호선·신림선 필터 UX 점검</span>
+          </li>
+        </ul>
+        <form class="checkadd" data-addcheck="zipcut" autocomplete="off">
+          <input class="field" type="text" maxlength="80" placeholder="개선 아이디어 · 레퍼런스 링크 추가" aria-label="새 피드백">
+          <button type="submit" class="checkadd__btn" aria-label="피드백 추가" title="추가">+</button>
         </form>
       </article>
     </section>
@@ -566,6 +646,6 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261207d"></script>
+<script src="app.js?v=20261212a"></script>
 </body>
 </html>

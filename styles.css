@@ -427,6 +427,7 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
 .pill--accent { background: var(--accent-soft); color: var(--accent); }
 .pill--warm { background: var(--warm-soft); color: var(--warm); }
 .pill--done { background: var(--green-soft); color: var(--green); }
+.pill--zip { background: #FFF4D1; color: #8A6A00; border: 1px solid #F5E3AC; }
 
 .card {
   background: var(--card);
@@ -1270,6 +1271,105 @@ html.is-unlocked .app { display: block; animation: fadeUp .4s ease both; }
   padding: 1px 6px;
   text-decoration: none;
   display: inline-block;
+}
+
+/* ─────────── ZIP CUT ─────────── */
+
+.card--zip {
+  background:
+    radial-gradient(120% 140% at 100% 0%, #FFFAEA 0%, #FFFFFF 58%),
+    var(--card);
+  border-color: #F0E6CA;
+}
+.ziphero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+}
+.ziphero__mark {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #18181B;
+  color: #F7C242;
+  box-shadow: 0 6px 16px -10px rgba(24, 24, 27, .55);
+}
+.ziphero__id { min-width: 0; }
+.ziphero__name { font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
+.ziphero__sub { margin-top: 2px; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.zipswatch {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.zipswatch__dot {
+  width: 17px;
+  height: 17px;
+  border-radius: 6px;
+  border: 1px solid rgba(24, 24, 27, .10);
+}
+.zipswatch__dot--yellow { background: #F7C242; }
+.zipswatch__dot--ink { background: #18181B; }
+.zipswatch__hex {
+  margin-left: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #A8A29A;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.zipmission {
+  margin-top: 16px;
+  padding: 13px 16px;
+  border-radius: var(--r-s);
+  background: #18181B;
+  color: #FFF3D6;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+}
+.zipmission b { color: #F7C242; font-weight: 750; }
+.zipacts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.zipbtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.zipbtn:hover {
+  border-color: #E7CE86;
+  box-shadow: var(--shadow-m);
+  transform: translateY(-1px);
+}
+.zipbtn--primary { background: #F7C242; border-color: #E9B72E; color: #2A2100; }
+.zipbtn--primary:hover { border-color: #D9A618; }
+.zipbtn__emoji { font-size: 14px; line-height: 1; }
+.zipbtn__txt { flex: 1 1 auto; }
+.zipbtn__hint { font-size: 10.5px; font-weight: 600; color: #A8A29A; }
+.zipbtn--primary .zipbtn__hint { color: #7A6212; }
+
+@media (min-width: 520px) {
+  .zipacts { grid-template-columns: 1fr 1fr; }
 }
 
 /* ─────────── TRIP ─────────── */
